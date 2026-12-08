@@ -1,0 +1,3 @@
+# Mixed Platforms
+https://codeforces.com/problemset/problem/4/A Watermelon
+https://leetcode.com/problems/two-sum/

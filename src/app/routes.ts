@@ -1,0 +1,17 @@
+export const ROUTES = {
+  LANDING: '/',
+  LOGIN: '/login',
+  SIGNUP: '/signup',
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
+  AUTH_CALLBACK: '/auth/callback',
+  APP: '/app',
+  TODAY: '/app/today',
+  ROADMAPS: '/app/roadmaps',
+  ROADMAPS_NEW: '/app/roadmaps/new',
+  ROADMAP_DETAIL: '/app/roadmaps/:id',
+  ROADMAP_EDIT: '/app/roadmaps/:id/edit',
+  QUESTION_DETAIL: '/app/questions/:id',
+  ANALYTICS: '/app/analytics',
+  SETTINGS: '/app/settings',
+} as const;

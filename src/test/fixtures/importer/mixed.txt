@@ -1,0 +1,9 @@
+# Arrays & Hashing
+1. Two Sum
+- [x] https://leetcode.com/problems/contains-duplicate/
+* Valid Anagram
+---
+Trees:
+https://leetcode.com/problems/invert-binary-tree/ Invert Binary Tree
+226) Same Tree
+104 | Maximum Depth of Binary Tree | https://leetcode.com/problems/maximum-depth-of-binary-tree/
