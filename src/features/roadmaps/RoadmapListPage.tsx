@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
-import { Archive, Plus } from 'lucide-react';
+import { Archive, Map, MoreHorizontal, Plus } from 'lucide-react';
 import { Button } from '@/components/forms/Button';
 import { Badge } from '@/components/data-display/Badge';
+import { PageHeader } from '@/components/data-display/PageHeader';
+import { ProgressBar } from '@/components/data-display/ProgressBar';
+import { EmptyState } from '@/components/data-display/EmptyState';
 import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { useRoadmaps } from './hooks';
 
@@ -14,31 +17,34 @@ export function RoadmapListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-text">Roadmaps</h1>
-          <p className="mt-1 text-sm text-text-muted">Organize your DSA problem lists by topic.</p>
-        </div>
-        <Link to="/app/roadmaps/new">
-          <Button>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New roadmap
-          </Button>
-        </Link>
-      </div>
+      <PageHeader
+        title="DSA Roadmap"
+        subtitle="Your structured learning path."
+        actions={
+          <Link to="/app/roadmaps/new">
+            <Button>
+              <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+              Create Roadmap
+            </Button>
+          </Link>
+        }
+      />
 
       {!roadmaps || roadmaps.length === 0 ? (
-        <div className="rounded-lg border border-border bg-surface p-8 text-center">
-          <h2 className="text-lg font-semibold text-text">No roadmaps yet</h2>
-          <p className="mt-2 text-sm text-text-muted">
-            Create a blank roadmap or import a problem list from text or LeetCode URLs.
-          </p>
-          <div className="mt-5 flex justify-center gap-3">
+        <EmptyState
+          icon={<Map className="h-5 w-5" strokeWidth={1.8} />}
+          title="No roadmaps yet"
+          description="Create a blank roadmap or import a problem list from text or LeetCode URLs."
+          action={
             <Link to="/app/roadmaps/new">
-              <Button>Create or import roadmap</Button>
+              <Button>
+                <Plus className="h-4 w-4" strokeWidth={1.8} />
+                Create or import roadmap
+              </Button>
             </Link>
-          </div>
-        </div>
+          }
+          className="py-12"
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {roadmaps.map((rm) => {
@@ -47,40 +53,58 @@ export function RoadmapListPage() {
                 ? Math.round((rm.solvedQuestions / rm.totalQuestions) * 100)
                 : 0;
             return (
-              <Link
+              <div
                 key={rm.id}
-                to={`/app/roadmaps/${rm.id}`}
-                className="block rounded-lg border border-border bg-surface p-5 transition-colors hover:border-primary/60"
+                className="flex flex-col justify-between rounded-lg border border-border bg-surface p-5 shadow-card transition-all duration-150 hover:border-primary-border hover:shadow-hover"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-semibold text-text">{rm.name}</h2>
-                  {rm.is_archived && (
-                    <Badge variant="neutral">
-                      <Archive className="h-3 w-3" aria-hidden="true" />
-                      Archived
-                    </Badge>
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <Link
+                      to={`/app/roadmaps/${rm.id}`}
+                      className="text-[16px] font-semibold text-heading hover:text-primary"
+                    >
+                      {rm.name}
+                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      {rm.is_archived && (
+                        <Badge variant="neutral">
+                          <Archive className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+                          Archived
+                        </Badge>
+                      )}
+                      <Link
+                        to={`/app/roadmaps/${rm.id}/edit`}
+                        aria-label={`Edit ${rm.name}`}
+                        className="rounded-sm p-1 text-text-secondary transition-colors hover:bg-surface-muted hover:text-heading"
+                      >
+                        <MoreHorizontal className="h-4 w-4" strokeWidth={1.8} />
+                      </Link>
+                    </div>
+                  </div>
+                  {rm.description && (
+                    <p className="mt-1.5 line-clamp-2 text-[13px] text-text-secondary">
+                      {rm.description}
+                    </p>
                   )}
                 </div>
-                {rm.description && (
-                  <p className="mt-1 line-clamp-2 text-sm text-text-muted">{rm.description}</p>
-                )}
-                <div className="mt-4">
-                  <div className="flex justify-between text-xs text-text-muted">
+
+                <div className="mt-5">
+                  <div className="flex items-center justify-between text-xs text-text-secondary">
                     <span>
                       {rm.totalQuestions === 0
                         ? 'No questions yet'
-                        : `Solved ${rm.solvedQuestions} of ${rm.totalQuestions} questions`}
+                        : `${rm.solvedQuestions} of ${rm.totalQuestions} Questions`}
                     </span>
-                    <span>{pct}%</span>
+                    <span className="font-semibold text-primary">{pct}% Complete</span>
                   </div>
-                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
+                  <ProgressBar
+                    value={rm.solvedQuestions}
+                    max={rm.totalQuestions}
+                    label={`${rm.name} progress`}
+                    className="mt-2"
+                  />
                 </div>
-              </Link>
+              </div>
             );
           })}
         </div>

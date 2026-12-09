@@ -7,21 +7,22 @@ export function Badge({
   className,
 }: {
   children: React.ReactNode;
-  variant?: 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
+  variant?: 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
   className?: string;
 }) {
   const styles = {
-    neutral: 'border-border bg-surface-muted text-text',
-    primary: 'border-transparent bg-primary/10 text-primary',
-    success: 'border-transparent bg-success/15 text-success',
-    warning: 'border-transparent bg-warning/15 text-warning',
-    danger: 'border-transparent bg-danger/15 text-danger',
+    neutral: 'border-border bg-surface-muted text-text-secondary',
+    primary: 'border-primary-border bg-primary-light text-primary',
+    success: 'border-transparent bg-success-bg text-success',
+    warning: 'border-transparent bg-warning-bg text-warning',
+    danger: 'border-transparent bg-danger-bg text-danger',
+    info: 'border-transparent bg-info-bg text-info',
   }[variant];
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium',
         styles,
         className,
       )}

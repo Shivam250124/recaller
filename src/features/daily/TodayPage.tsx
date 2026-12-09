@@ -1,8 +1,22 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  ExternalLink,
+  RefreshCw,
+  Zap,
+} from 'lucide-react';
 import { Button } from '@/components/forms/Button';
 import { Badge } from '@/components/data-display/Badge';
+import { PageHeader } from '@/components/data-display/PageHeader';
+import { SectionCard } from '@/components/data-display/SectionCard';
+import { ProgressBar } from '@/components/data-display/ProgressBar';
+import { EmptyState } from '@/components/data-display/EmptyState';
 import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { useToast } from '@/components/feedback/ToastProvider';
 import { formatDueLabel, formatInUserTimezone } from '@/lib/datetime';
@@ -24,6 +38,7 @@ export function TodayPage() {
 
   const [modeOverride, setModeOverride] = React.useState<WorkloadMode | null>(null);
   const [showAllDue, setShowAllDue] = React.useState(false);
+  const [showBareMinPreview, setShowBareMinPreview] = React.useState(false);
   const [attemptTarget, setAttemptTarget] = React.useState<RecordAttemptTarget | null>(null);
 
   if (isLoading || !queue) {
@@ -32,6 +47,7 @@ export function TodayPage() {
 
   const effectiveMode = modeOverride ?? queue.workloadMode;
   const view = computeEffectiveQueue(queue, modeOverride, showAllDue);
+  const isBareMinimum = effectiveMode === 'bare_minimum';
 
   const handleSaveDefault = async () => {
     try {
@@ -45,247 +61,316 @@ export function TodayPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-text">Today&apos;s Queue</h1>
-          <p className="mt-1 text-sm text-text-muted">
-            {queue.localDate} ({queue.timezone}) &middot; {view.completedCount} of{' '}
-            {view.plannedTotal} planned done
-          </p>
-        </div>
+      {/* A. Page heading */}
+      <PageHeader
+        title="Today's Tasks"
+        subtitle="Your daily revision and practice plan."
+        actions={
+          <div className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-secondary shadow-card">
+            <CalendarDays className="h-3.5 w-3.5 text-primary" strokeWidth={1.8} />
+            <span>
+              {queue.localDate} · {queue.timezone}
+            </span>
+          </div>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-2">
-          <label htmlFor="today-mode" className="text-xs font-medium text-text-muted">
-            Today only:
-          </label>
-          <select
-            id="today-mode"
-            value={effectiveMode}
-            onChange={(e) => setModeOverride(e.target.value as WorkloadMode)}
-            className="h-8 rounded border border-border bg-surface px-2 text-xs font-medium text-text"
-          >
-            <option value="standard">Standard</option>
-            <option value="light">Light (50%)</option>
-            <option value="bare_minimum">Bare Minimum</option>
-          </select>
-          {modeOverride && modeOverride !== queue.workloadMode && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={handleSaveDefault}
-              disabled={saveDefaultMode.isPending}
-            >
-              Save as my default
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Due & Overdue */}
-      <section className="space-y-3">
+      {/* B. Daily progress */}
+      <SectionCard>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-text">Due &amp; Overdue ({queue.dueCount})</h2>
-          {queue.dueCount > view.visibleDue.length && (
-            <div className="flex items-center gap-2 text-xs text-text-muted">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-primary" strokeWidth={1.8} />
+            <span className="text-sm font-semibold text-heading">
+              {view.completedCount} of {view.plannedTotal} tasks completed
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="today-mode" className="text-xs font-medium text-text-secondary">
+              Today&apos;s pace:
+            </label>
+            <select
+              id="today-mode"
+              value={effectiveMode}
+              onChange={(e) => setModeOverride(e.target.value as WorkloadMode)}
+              className="h-8 rounded-sm border border-border bg-surface px-2.5 text-xs font-medium text-heading focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+            >
+              <option value="standard">Standard</option>
+              <option value="light">Light (50%)</option>
+              <option value="bare_minimum">Bare Minimum</option>
+            </select>
+            {modeOverride && modeOverride !== queue.workloadMode && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={handleSaveDefault}
+                disabled={saveDefaultMode.isPending}
+              >
+                Save as default
+              </Button>
+            )}
+          </div>
+        </div>
+        <ProgressBar
+          value={view.completedCount}
+          max={view.plannedTotal}
+          label="Daily tasks progress"
+          className="mt-3"
+        />
+      </SectionCard>
+
+      {/* C. Due for Revision */}
+      <SectionCard
+        title={`Due for Revision (${queue.dueCount})`}
+        subtitle="Questions scheduled for spaced repetition review"
+        actions={
+          queue.dueCount > view.visibleDue.length ? (
+            <div className="flex items-center gap-2 text-xs text-text-secondary">
               <span>
-                showing {view.visibleDue.length} of {queue.dueCount}
+                Showing {view.visibleDue.length} of {queue.dueCount}
               </span>
               <Button size="sm" variant="ghost" onClick={() => setShowAllDue(true)}>
                 Show all
               </Button>
             </div>
-          )}
-        </div>
-
+          ) : undefined
+        }
+      >
         {view.visibleDue.length === 0 ? (
-          <p className="rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-            No due reviews right now.
-          </p>
+          <EmptyState
+            icon={<CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />}
+            title="You're all caught up!"
+            description="No questions are waiting for revision right now."
+          />
         ) : (
-          <div className="space-y-2.5">
-            {view.visibleDue.map((item) => (
-              <div
-                key={item.questionId}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`/app/questions/${item.questionId}`}
-                      className="text-sm font-semibold text-text hover:text-primary hover:underline"
-                    >
-                      {item.externalId ? `${item.externalId}. ` : ''}
-                      {item.title}
-                    </Link>
-                    <Badge variant={item.isOverdue ? 'danger' : 'warning'}>
-                      {formatDueLabel(item.dueAt, queue.timezone)}
-                    </Badge>
-                    {item.canonicalUrl && (
-                      <a
-                        href={item.canonicalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${item.title} on LeetCode`}
-                        className="text-text-muted hover:text-primary"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {item.roadmaps.map((rm) => (
-                      <Badge key={`${rm.roadmapId}-${rm.topicId}`} variant="neutral">
-                        {rm.roadmapName} &middot; {rm.topicName}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    setAttemptTarget({
-                      questionId: item.questionId,
-                      progressId: item.progressId,
-                      title: item.title,
-                      canonicalUrl: item.canonicalUrl,
-                      eventType: 'review',
-                      stateVersion: item.stateVersion,
-                    })
-                  }
+          <div className="divide-y divide-border-light">
+            {view.visibleDue.map((item) => {
+              const primaryRoadmap = item.roadmaps[0];
+              return (
+                <div
+                  key={item.questionId}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                 >
-                  Record attempt
-                </Button>
-              </div>
-            ))}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <RefreshCw
+                        className="h-4 w-4 shrink-0 text-primary"
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                      />
+                      <Link
+                        to={`/app/questions/${item.questionId}`}
+                        className="text-sm font-semibold text-heading hover:text-primary hover:underline"
+                      >
+                        {item.externalId ? `${item.externalId}. ` : ''}
+                        {item.title}
+                      </Link>
+                      {item.canonicalUrl && (
+                        <a
+                          href={item.canonicalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${item.title} on LeetCode`}
+                          className="inline-flex items-center text-text-secondary transition-colors hover:text-primary"
+                        >
+                          <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
+                        </a>
+                      )}
+                      <Badge variant={item.isOverdue ? 'warning' : 'primary'}>
+                        <Clock className="h-3 w-3" strokeWidth={1.8} />
+                        {formatDueLabel(item.dueAt, queue.timezone)}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pl-6">
+                      {primaryRoadmap && (
+                        <span className="text-xs text-text-secondary">
+                          {primaryRoadmap.topicName}
+                          {item.roadmaps.length > 1
+                            ? ` · +${item.roadmaps.length - 1} more`
+                            : ` · ${primaryRoadmap.roadmapName}`}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      setAttemptTarget({
+                        questionId: item.questionId,
+                        progressId: item.progressId,
+                        title: item.title,
+                        canonicalUrl: item.canonicalUrl,
+                        eventType: 'review',
+                        stateVersion: item.stateVersion,
+                      })
+                    }
+                  >
+                    Record attempt
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         )}
-      </section>
+      </SectionCard>
 
-      {/* New Questions */}
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-text">
-          New Questions ({view.visibleNew.length})
-        </h2>
+      {/* D. New Questions */}
+      <SectionCard
+        title={`New Questions (${view.visibleNew.length})`}
+        subtitle="Fresh problems from your active roadmaps"
+      >
         {view.visibleNew.length === 0 ? (
-          <p className="rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-            No new questions suggested for this mode today.
-          </p>
+          <EmptyState
+            icon={<BookOpen className="h-5 w-5" strokeWidth={1.8} />}
+            title="You've completed your planned new questions."
+            description="Check your roadmap if you'd like to practice additional problems."
+          />
         ) : (
-          <div className="space-y-2.5">
-            {view.visibleNew.map((item) => (
-              <div
-                key={item.questionId}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`/app/questions/${item.questionId}`}
-                      className="text-sm font-semibold text-text hover:text-primary hover:underline"
-                    >
-                      {item.externalId ? `${item.externalId}. ` : ''}
-                      {item.title}
-                    </Link>
-                    <Badge variant="primary">New</Badge>
-                    {item.canonicalUrl && (
-                      <a
-                        href={item.canonicalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${item.title} on LeetCode`}
-                        className="text-text-muted hover:text-primary"
+          <div className="divide-y divide-border-light">
+            {view.visibleNew.map((item) => {
+              const primaryRoadmap = item.roadmaps[0];
+              return (
+                <div
+                  key={item.questionId}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <BookOpen
+                        className="h-4 w-4 shrink-0 text-text-secondary"
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                      />
+                      <Link
+                        to={`/app/questions/${item.questionId}`}
+                        className="text-sm font-semibold text-heading hover:text-primary hover:underline"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                        {item.externalId ? `${item.externalId}. ` : ''}
+                        {item.title}
+                      </Link>
+                      {item.canonicalUrl && (
+                        <a
+                          href={item.canonicalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${item.title} on LeetCode`}
+                          className="inline-flex items-center text-text-secondary transition-colors hover:text-primary"
+                        >
+                          <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
+                        </a>
+                      )}
+                      <Badge variant="info">New</Badge>
+                    </div>
+                    {primaryRoadmap && (
+                      <p className="pl-6 text-xs text-text-secondary">
+                        {primaryRoadmap.topicName} · {primaryRoadmap.roadmapName}
+                      </p>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {item.roadmaps.map((rm) => (
-                      <Badge key={`${rm.roadmapId}-${rm.topicId}`} variant="neutral">
-                        {rm.roadmapName} &middot; {rm.topicName}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
 
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    setAttemptTarget({
-                      questionId: item.questionId,
-                      progressId: null,
-                      title: item.title,
-                      canonicalUrl: item.canonicalUrl,
-                      eventType: 'initial_solve',
-                      stateVersion: null,
-                    })
-                  }
-                >
-                  Record attempt
-                </Button>
-              </div>
-            ))}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setAttemptTarget({
+                        questionId: item.questionId,
+                        progressId: null,
+                        title: item.title,
+                        canonicalUrl: item.canonicalUrl,
+                        eventType: 'initial_solve',
+                        stateVersion: null,
+                      })
+                    }
+                  >
+                    Record attempt
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         )}
-      </section>
+      </SectionCard>
 
-      {/* Bare Minimum (Collapsed) */}
-      <details className="rounded-lg border border-border bg-surface p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-text">
-          Bare Minimum subset (
-          {view.bareMinimumDue.length > 0
-            ? `${view.bareMinimumDue.length} due`
-            : view.bareMinimumNew
-              ? '1 new question'
-              : '0 items'}
-          )
-        </summary>
-        <div className="mt-3 space-y-2 text-sm">
-          {view.bareMinimumDue.length === 0 && !view.bareMinimumNew ? (
-            <p className="text-text-muted">Nothing scheduled — well done.</p>
-          ) : (
-            <>
-              {view.bareMinimumDue.map((d) => (
-                <div key={d.questionId} className="flex items-center justify-between">
-                  <span>{d.title}</span>
-                  <span className="text-xs text-text-muted">
-                    {formatDueLabel(d.dueAt, queue.timezone)}
-                  </span>
-                </div>
-              ))}
-              {view.bareMinimumNew && (
-                <div className="flex items-center justify-between">
-                  <span>{view.bareMinimumNew.title}</span>
-                  <Badge variant="primary">New</Badge>
-                </div>
+      {/* E. Bare Minimum */}
+      <SectionCard className="border-primary-border bg-primary-light/30">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-primary-light text-primary">
+              <Zap className="h-4 w-4" strokeWidth={1.8} />
+            </div>
+            <div>
+              <h2 className="text-[15px] font-semibold text-heading">Bare Minimum</h2>
+              <p className="mt-0.5 text-xs text-text-secondary">
+                Busy day? Complete a few priority tasks and keep your learning consistent.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant={isBareMinimum ? 'primary' : 'secondary'}
+              onClick={() => setModeOverride(isBareMinimum ? 'standard' : 'bare_minimum')}
+            >
+              {isBareMinimum ? 'Exit Bare Minimum' : 'Use Bare Minimum today'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={
+                showBareMinPreview ? 'Collapse Bare Minimum list' : 'Expand Bare Minimum list'
+              }
+              onClick={() => setShowBareMinPreview((v) => !v)}
+            >
+              {showBareMinPreview ? (
+                <ChevronUp className="h-4 w-4" strokeWidth={1.8} />
+              ) : (
+                <ChevronDown className="h-4 w-4" strokeWidth={1.8} />
               )}
-            </>
-          )}
+            </Button>
+          </div>
         </div>
-      </details>
+
+        {showBareMinPreview && (
+          <div className="mt-4 space-y-2 border-t border-primary-border/60 pt-3 text-sm">
+            {view.bareMinimumDue.length === 0 && !view.bareMinimumNew ? (
+              <p className="text-xs text-text-secondary">Nothing scheduled — well done.</p>
+            ) : (
+              <>
+                {view.bareMinimumDue.map((d) => (
+                  <div key={d.questionId} className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-heading">{d.title}</span>
+                    <span className="text-text-secondary">
+                      {formatDueLabel(d.dueAt, queue.timezone)}
+                    </span>
+                  </div>
+                ))}
+                {view.bareMinimumNew && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-heading">{view.bareMinimumNew.title}</span>
+                    <Badge variant="info">New</Badge>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </SectionCard>
 
       {/* Completed Today */}
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-text">
-          Completed Today ({queue.completedToday.length})
-        </h2>
-        {queue.completedToday.length === 0 ? (
-          <p className="rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-            No reviews completed today yet.
-          </p>
-        ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+      {queue.completedToday.length > 0 && (
+        <SectionCard title={`Completed Today (${queue.completedToday.length})`}>
+          <ul className="divide-y divide-border-light">
             {queue.completedToday.map((c) => (
               <li
                 key={c.reviewId}
-                className="flex flex-wrap items-center justify-between gap-2 p-3"
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
               >
                 <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-success" strokeWidth={1.8} />
                   <Link
                     to={`/app/questions/${c.questionId}`}
-                    className="text-sm font-medium text-text hover:underline"
+                    className="text-sm font-medium text-heading hover:text-primary hover:underline"
                   >
                     {c.title}
                   </Link>
@@ -293,14 +378,14 @@ export function TodayPage() {
                     {ratingIntToLabel(c.rating)}
                   </Badge>
                 </div>
-                <span className="text-xs text-text-muted">
+                <span className="text-xs text-text-subtle">
                   {formatInUserTimezone(c.reviewedAt, queue.timezone, 'HH:mm')}
                 </span>
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </SectionCard>
+      )}
 
       <RecordAttemptDialog
         target={attemptTarget}

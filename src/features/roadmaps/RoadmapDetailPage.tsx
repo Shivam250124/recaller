@@ -1,6 +1,18 @@
 import * as React from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -8,6 +20,9 @@ import { Button } from '@/components/forms/Button';
 import { Input } from '@/components/forms/Input';
 import { Label } from '@/components/forms/Label';
 import { Badge } from '@/components/data-display/Badge';
+import { PageHeader } from '@/components/data-display/PageHeader';
+import { ProgressBar } from '@/components/data-display/ProgressBar';
+import { SectionCard } from '@/components/data-display/SectionCard';
 import { NotFoundPage } from '@/components/data-display/NotFoundPage';
 import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { useToast } from '@/components/feedback/ToastProvider';
@@ -30,6 +45,7 @@ export function RoadmapDetailPage() {
   const mutations = useTopicMutations(id ?? '');
   const { pushToast } = useToast();
 
+  const [expandedTopics, setExpandedTopics] = React.useState<Record<string, boolean>>({});
   const [addingToTopic, setAddingToTopic] = React.useState<string | null>(null);
   const [attemptTarget, setAttemptTarget] = React.useState<RecordAttemptTarget | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = React.useState('');
@@ -43,6 +59,13 @@ export function RoadmapDetailPage() {
     resolver: zodResolver(addQuestionFormSchema),
     defaultValues: { title: '', url: '', externalId: '' },
   });
+
+  React.useEffect(() => {
+    if (detail?.topics && detail.topics.length > 0) {
+      const firstId = detail.topics[0]!.id;
+      setExpandedTopics((prev) => (Object.keys(prev).length === 0 ? { [firstId]: true } : prev));
+    }
+  }, [detail]);
 
   if (isLoading) {
     return <PageSkeleton />;
@@ -60,11 +83,15 @@ export function RoadmapDetailPage() {
   );
   const pct = totalQ > 0 ? Math.round((solvedQ / totalQ) * 100) : 0;
 
+  const toggleTopic = (topicId: string) => {
+    setExpandedTopics((prev) => ({ ...prev, [topicId]: !prev[topicId] }));
+  };
+
   const handleAddTopic = async (values: TopicFormValues) => {
     try {
       await mutations.create.mutateAsync({ name: values.name, position: topics.length });
       topicForm.reset();
-      pushToast({ title: 'Topic added', variant: 'success' });
+      pushToast({ title: 'Checkpoint added', variant: 'success' });
     } catch (err) {
       pushToast({ title: getUserErrorMessage(err), variant: 'danger' });
     }
@@ -80,7 +107,7 @@ export function RoadmapDetailPage() {
     ids[nextIdx] = current;
     try {
       await mutations.reorder.mutateAsync(ids);
-      setLiveAnnouncement(`Moved topic ${topics[index]?.name} to position ${nextIdx + 1}`);
+      setLiveAnnouncement(`Moved checkpoint ${topics[index]?.name} to position ${nextIdx + 1}`);
     } catch (err) {
       pushToast({ title: getUserErrorMessage(err), variant: 'danger' });
     }
@@ -124,37 +151,49 @@ export function RoadmapDetailPage() {
         {liveAnnouncement}
       </div>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-text">{roadmap.name}</h1>
+      <PageHeader
+        title={roadmap.name}
+        subtitle={
+          roadmap.description ||
+          `${topics.length} Checkpoints · ${totalQ} Questions · ${pct}% Complete`
+        }
+        actions={
+          <>
             {roadmap.is_archived && <Badge>Archived</Badge>}
-          </div>
-          {roadmap.description && (
-            <p className="mt-1 text-sm text-text-muted">{roadmap.description}</p>
-          )}
-          <p className="mt-2 text-xs text-text-muted">
+            <Link to={`/app/roadmaps/${roadmap.id}/edit`}>
+              <Button variant="secondary">
+                <Pencil className="h-4 w-4" strokeWidth={1.8} />
+                Edit roadmap
+              </Button>
+            </Link>
+          </>
+        }
+      />
+
+      {/* Overall Roadmap Progress */}
+      <SectionCard>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+          <span className="font-medium text-heading">
             {totalQ === 0
               ? 'No questions yet'
-              : `Solved ${solvedQ} of ${totalQ} questions in this roadmap (${pct}%)`}
-          </p>
+              : `Solved ${solvedQ} of ${totalQ} questions in this roadmap`}
+          </span>
+          <span className="font-semibold text-primary">{pct}% Complete</span>
         </div>
-        <Link to={`/app/roadmaps/${roadmap.id}/edit`}>
-          <Button variant="secondary">Edit roadmap</Button>
-        </Link>
-      </div>
+        <ProgressBar value={solvedQ} max={totalQ} label="Roadmap completion" className="mt-2.5" />
+      </SectionCard>
 
-      {/* Add Topic Form */}
+      {/* Add Checkpoint Form */}
       <form
         onSubmit={topicForm.handleSubmit(handleAddTopic)}
-        className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4"
+        className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 shadow-card"
       >
         <div className="min-w-[200px] flex-1">
-          <Label htmlFor="new-topic-name">Add topic</Label>
+          <Label htmlFor="new-topic-name">Add checkpoint / topic</Label>
           <Input
             id="new-topic-name"
             placeholder="e.g. Sliding Window"
-            className="mt-1"
+            className="mt-1.5"
             {...topicForm.register('name')}
           />
           {topicForm.formState.errors.name && (
@@ -162,208 +201,275 @@ export function RoadmapDetailPage() {
           )}
         </div>
         <Button type="submit" disabled={mutations.create.isPending}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add topic
+          <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+          Add checkpoint
         </Button>
       </form>
 
-      {/* Topics List */}
-      <div className="space-y-4">
+      {/* Expandable Checkpoint List */}
+      <div className="space-y-3">
         {topics.map((topic, tIdx) => {
           const topicSolved = topic.questions.filter(
             (q) => q.progress?.firstSolvedAt !== null,
           ).length;
           const qIds = topic.questions.map((q) => q.questionId);
+          const isExpanded = Boolean(expandedTopics[topic.id]);
+          const numLabel = String(tIdx + 1).padStart(2, '0');
 
           return (
             <section
               key={topic.id}
-              className="rounded-lg border border-border bg-surface p-4 sm:p-5"
+              className="rounded-lg border border-border bg-surface shadow-card transition-shadow duration-150"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                <div>
-                  <h2 className="text-base font-semibold text-text">{topic.name}</h2>
-                  <p className="text-xs text-text-muted">
-                    {topic.questions.length === 0
-                      ? 'No questions yet'
-                      : `Solved ${topicSolved} of ${topic.questions.length}`}
-                  </p>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleTopic(topic.id)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-primary-light text-xs font-bold text-primary">
+                    {numLabel}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="truncate text-[15px] font-semibold text-heading">
+                        {topic.name}
+                      </h2>
+                      <span className="shrink-0 text-xs font-medium text-text-secondary">
+                        {topicSolved}/{topic.questions.length}
+                      </span>
+                    </div>
+                    <ProgressBar
+                      value={topicSolved}
+                      max={topic.questions.length}
+                      label={`${topic.name} progress`}
+                      className="mt-2 h-1.5"
+                    />
+                  </div>
+                  {isExpanded ? (
+                    <ChevronUp className="h-4 w-4 shrink-0 text-text-secondary" strokeWidth={1.8} />
+                  ) : (
+                    <ChevronDown
+                      className="h-4 w-4 shrink-0 text-text-secondary"
+                      strokeWidth={1.8}
+                    />
+                  )}
+                </button>
+
                 <div className="flex items-center gap-1">
                   <Button
                     size="sm"
-                    variant="ghost"
-                    aria-label={`Move topic ${topic.name} up`}
-                    disabled={tIdx === 0 || mutations.reorder.isPending}
-                    onClick={() => moveTopic(tIdx, -1)}
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Move topic ${topic.name} down`}
-                    disabled={tIdx === topics.length - 1 || mutations.reorder.isPending}
-                    onClick={() => moveTopic(tIdx, 1)}
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
                     variant="secondary"
-                    onClick={() => setAddingToTopic(addingToTopic === topic.id ? null : topic.id)}
+                    onClick={() => {
+                      setExpandedTopics((prev) => ({ ...prev, [topic.id]: true }));
+                      setAddingToTopic(addingToTopic === topic.id ? null : topic.id);
+                    }}
                   >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                     Question
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Delete topic ${topic.name}`}
-                    onClick={() => mutations.remove.mutate(topic.id)}
-                  >
-                    <Trash2 className="h-4 w-4 text-danger" />
-                  </Button>
+
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger asChild>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Checkpoint ${topic.name} actions`}
+                      >
+                        <MoreHorizontal className="h-4 w-4" strokeWidth={1.8} />
+                      </Button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content
+                        align="end"
+                        className="z-50 min-w-[160px] rounded-md border border-border bg-surface p-1 shadow-hover"
+                      >
+                        <DropdownMenu.Item
+                          disabled={tIdx === 0 || mutations.reorder.isPending}
+                          onSelect={() => moveTopic(tIdx, -1)}
+                          className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" /> Move up
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item
+                          disabled={tIdx === topics.length - 1 || mutations.reorder.isPending}
+                          onSelect={() => moveTopic(tIdx, 1)}
+                          className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" /> Move down
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Separator className="my-1 h-px bg-border-light" />
+                        <DropdownMenu.Item
+                          onSelect={() => mutations.remove.mutate(topic.id)}
+                          className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-danger outline-none hover:bg-danger-bg"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete checkpoint
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
                 </div>
               </div>
 
-              {addingToTopic === topic.id && (
-                <form
-                  onSubmit={questionForm.handleSubmit(handleAddQuestion)}
-                  className="mt-3 grid gap-3 rounded-md border border-border bg-surface-muted p-3 sm:grid-cols-3"
-                >
-                  <div>
-                    <Label htmlFor={`q-title-${topic.id}`}>Title</Label>
-                    <Input
-                      id={`q-title-${topic.id}`}
-                      placeholder="Two Sum"
-                      className="mt-1"
-                      {...questionForm.register('title')}
-                    />
-                    {questionForm.formState.errors.title && (
-                      <p className="mt-1 text-xs text-danger">
-                        {questionForm.formState.errors.title.message}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <Label htmlFor={`q-url-${topic.id}`}>LeetCode URL (optional)</Label>
-                    <Input
-                      id={`q-url-${topic.id}`}
-                      placeholder="https://leetcode.com/problems/two-sum/"
-                      className="mt-1"
-                      {...questionForm.register('url')}
-                    />
-                    {questionForm.formState.errors.url && (
-                      <p className="mt-1 text-xs text-danger">
-                        {questionForm.formState.errors.url.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-end gap-2">
-                    <Button type="submit" disabled={mutations.addQuestion.isPending}>
-                      Add
-                    </Button>
-                    <Button variant="ghost" onClick={() => setAddingToTopic(null)}>
-                      Cancel
-                    </Button>
-                  </div>
-                </form>
-              )}
+              {isExpanded && (
+                <div className="border-t border-border-light px-4 pb-4 pt-3 sm:px-5">
+                  {addingToTopic === topic.id && (
+                    <form
+                      onSubmit={questionForm.handleSubmit(handleAddQuestion)}
+                      className="mb-3 grid gap-3 rounded-md border border-border bg-bg p-3 sm:grid-cols-3"
+                    >
+                      <div>
+                        <Label htmlFor={`q-title-${topic.id}`}>Title</Label>
+                        <Input
+                          id={`q-title-${topic.id}`}
+                          placeholder="Two Sum"
+                          className="mt-1"
+                          {...questionForm.register('title')}
+                        />
+                        {questionForm.formState.errors.title && (
+                          <p className="mt-1 text-xs text-danger">
+                            {questionForm.formState.errors.title.message}
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        <Label htmlFor={`q-url-${topic.id}`}>LeetCode URL (optional)</Label>
+                        <Input
+                          id={`q-url-${topic.id}`}
+                          placeholder="https://leetcode.com/problems/two-sum/"
+                          className="mt-1"
+                          {...questionForm.register('url')}
+                        />
+                        {questionForm.formState.errors.url && (
+                          <p className="mt-1 text-xs text-danger">
+                            {questionForm.formState.errors.url.message}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-end gap-2">
+                        <Button type="submit" disabled={mutations.addQuestion.isPending}>
+                          Add
+                        </Button>
+                        <Button variant="ghost" onClick={() => setAddingToTopic(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </form>
+                  )}
 
-              <ul className="mt-3 divide-y divide-border">
-                {topic.questions.map((q, qIdx) => (
-                  <li
-                    key={q.membershipId}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      {q.progress?.firstSolvedAt ? (
-                        <CheckCircle2
-                          className="h-4 w-4 shrink-0 text-success"
-                          aria-label="Solved"
-                        />
-                      ) : (
-                        <span
-                          className="h-4 w-4 shrink-0 rounded-full border border-border"
-                          aria-label="Unsolved"
-                        />
-                      )}
-                      <Link
-                        to={`/app/questions/${q.questionId}`}
-                        className="truncate text-sm font-medium text-text hover:text-primary hover:underline"
-                      >
-                        {q.externalId ? `${q.externalId}. ` : ''}
-                        {q.title}
-                      </Link>
-                      {q.isPrivate && (
-                        <Badge variant="warning" className="text-[11px]">
-                          unverified
-                        </Badge>
-                      )}
-                      {q.canonicalUrl && (
-                        <a
-                          href={q.canonicalUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Open ${q.title} on LeetCode`}
-                          className="text-text-muted hover:text-primary"
+                  {topic.questions.length === 0 ? (
+                    <p className="py-2 text-xs text-text-secondary">
+                      No questions in this checkpoint yet.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-border-light">
+                      {topic.questions.map((q, qIdx) => (
+                        <li
+                          key={q.membershipId}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                    </div>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {q.progress?.firstSolvedAt ? (
+                              <CheckCircle2
+                                className="h-4 w-4 shrink-0 text-success"
+                                strokeWidth={1.8}
+                                aria-label="Solved"
+                              />
+                            ) : (
+                              <span
+                                className="h-4 w-4 shrink-0 rounded-full border border-border"
+                                aria-label="Unsolved"
+                              />
+                            )}
+                            <Link
+                              to={`/app/questions/${q.questionId}`}
+                              className="truncate text-sm font-medium text-heading hover:text-primary hover:underline"
+                            >
+                              {q.externalId ? `${q.externalId}. ` : ''}
+                              {q.title}
+                            </Link>
+                            {q.isPrivate && <Badge variant="warning">unverified</Badge>}
+                            {q.canonicalUrl && (
+                              <a
+                                href={q.canonicalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Open ${q.title} on LeetCode`}
+                                className="text-text-secondary transition-colors hover:text-primary"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} />
+                              </a>
+                            )}
+                          </div>
 
-                    <div className="flex items-center gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Move ${q.title} up`}
-                        disabled={qIdx === 0 || mutations.reorderQuestions.isPending}
-                        onClick={() => moveQuestion(topic.id, qIds, qIdx, -1)}
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Move ${q.title} down`}
-                        disabled={
-                          qIdx === topic.questions.length - 1 ||
-                          mutations.reorderQuestions.isPending
-                        }
-                        onClick={() => moveQuestion(topic.id, qIds, qIdx, 1)}
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          setAttemptTarget({
-                            questionId: q.questionId,
-                            progressId: q.progress?.id ?? null,
-                            title: q.title,
-                            canonicalUrl: q.canonicalUrl,
-                            eventType: q.progress?.firstSolvedAt ? 'review' : 'initial_solve',
-                            stateVersion: q.progress?.stateVersion ?? null,
-                          })
-                        }
-                      >
-                        Record attempt
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Remove ${q.title} from roadmap`}
-                        onClick={() => mutations.removeQuestion.mutate(q.membershipId)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-danger" />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setAttemptTarget({
+                                  questionId: q.questionId,
+                                  progressId: q.progress?.id ?? null,
+                                  title: q.title,
+                                  canonicalUrl: q.canonicalUrl,
+                                  eventType: q.progress?.firstSolvedAt ? 'review' : 'initial_solve',
+                                  stateVersion: q.progress?.stateVersion ?? null,
+                                })
+                              }
+                            >
+                              Record attempt
+                            </Button>
+
+                            <DropdownMenu.Root>
+                              <DropdownMenu.Trigger asChild>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`More actions for ${q.title}`}
+                                >
+                                  <MoreHorizontal className="h-4 w-4" strokeWidth={1.8} />
+                                </Button>
+                              </DropdownMenu.Trigger>
+                              <DropdownMenu.Portal>
+                                <DropdownMenu.Content
+                                  align="end"
+                                  className="z-50 min-w-[150px] rounded-md border border-border bg-surface p-1 shadow-hover"
+                                >
+                                  <DropdownMenu.Item
+                                    disabled={qIdx === 0 || mutations.reorderQuestions.isPending}
+                                    onSelect={() => moveQuestion(topic.id, qIds, qIdx, -1)}
+                                    className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
+                                  >
+                                    <ArrowUp className="h-3.5 w-3.5" /> Move up
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Item
+                                    disabled={
+                                      qIdx === topic.questions.length - 1 ||
+                                      mutations.reorderQuestions.isPending
+                                    }
+                                    onSelect={() => moveQuestion(topic.id, qIds, qIdx, 1)}
+                                    className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
+                                  >
+                                    <ArrowDown className="h-3.5 w-3.5" /> Move down
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Separator className="my-1 h-px bg-border-light" />
+                                  <DropdownMenu.Item
+                                    onSelect={() => mutations.removeQuestion.mutate(q.membershipId)}
+                                    className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-danger outline-none hover:bg-danger-bg"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" /> Remove
+                                  </DropdownMenu.Item>
+                                </DropdownMenu.Content>
+                              </DropdownMenu.Portal>
+                            </DropdownMenu.Root>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </section>
           );
         })}
