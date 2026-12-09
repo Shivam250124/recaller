@@ -70,7 +70,7 @@ export function RoadmapDetailPage() {
   const { roadmap, topics } = detail;
   const totalQ = topics.reduce((sum, t) => sum + t.questions.length, 0);
   const solvedQ = topics.reduce(
-    (sum, t) => sum + t.questions.filter((q) => q.progress?.firstSolvedAt !== null).length,
+    (sum, t) => sum + t.questions.filter((q) => Boolean(q.progress?.firstSolvedAt)).length,
     0,
   );
   const pct = totalQ > 0 ? Math.round((solvedQ / totalQ) * 100) : 0;
@@ -198,8 +198,8 @@ export function RoadmapDetailPage() {
         {/* Checkpoints Accordion Rows */}
         <div className="divide-y divide-border-light">
           {topics.map((topic, tIdx) => {
-            const topicSolved = topic.questions.filter(
-              (q) => q.progress?.firstSolvedAt !== null,
+            const topicSolved = topic.questions.filter((q) =>
+              Boolean(q.progress?.firstSolvedAt),
             ).length;
             const qIds = topic.questions.map((q) => q.questionId);
             const isExpanded = Boolean(expandedTopics[topic.id]);
