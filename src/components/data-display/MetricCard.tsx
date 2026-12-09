@@ -6,34 +6,36 @@ export function MetricCard({
   value,
   subtext,
   icon,
-  href,
+  iconBgClass = 'bg-primary-light text-primary',
   className,
 }: {
   label: string;
   value: string | number;
   subtext?: string;
   icon: React.ReactNode;
-  href?: string;
+  iconBgClass?: string;
   className?: string;
 }) {
-  const inner = (
+  return (
     <div
       className={cn(
-        'flex items-start justify-between gap-3 rounded-lg border border-border bg-surface p-5 shadow-card transition-shadow duration-150',
-        href && 'hover:border-primary-border hover:shadow-hover',
+        'flex items-center gap-3.5 rounded-lg border border-border bg-surface px-4 py-4 shadow-card transition-shadow duration-150 hover:shadow-hover',
         className,
       )}
     >
-      <div className="min-w-0">
-        <p className="text-[13px] font-medium text-text-secondary">{label}</p>
-        <p className="mt-1.5 text-2xl font-bold tracking-tight text-heading">{value}</p>
-        {subtext && <p className="mt-1 text-xs text-text-subtle">{subtext}</p>}
-      </div>
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary-light text-primary">
+      <div
+        className={cn(
+          'flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
+          iconBgClass,
+        )}
+      >
         {icon}
+      </div>
+      <div className="min-w-0">
+        <p className="text-xl font-bold leading-tight tracking-tight text-heading">{value}</p>
+        <p className="mt-0.5 text-xs font-medium text-text-secondary">{label}</p>
+        {subtext && <p className="mt-0.5 truncate text-[11px] text-text-subtle">{subtext}</p>}
       </div>
     </div>
   );
-
-  return inner;
 }

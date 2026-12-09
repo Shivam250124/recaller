@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { format } from 'date-fns';
 import {
   ArrowRight,
   BookOpen,
@@ -7,12 +8,11 @@ import {
   Map,
   Plus,
   TrendingUp,
+  Zap,
 } from 'lucide-react';
 import { Button } from '@/components/forms/Button';
 import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { MetricCard } from '@/components/data-display/MetricCard';
-import { SectionCard } from '@/components/data-display/SectionCard';
-import { ProgressBar } from '@/components/data-display/ProgressBar';
 import { EmptyState } from '@/components/data-display/EmptyState';
 import { useSession } from '@/features/auth/useSession';
 import { useProfile } from '@/features/settings/hooks';
@@ -32,15 +32,22 @@ export function DashboardPage() {
   }
 
   const displayName = profile?.display_name?.trim() || user?.email?.split('@')[0] || 'Learner';
+  const formattedDate = queue?.localDate
+    ? format(new Date(`${queue.localDate}T12:00:00`), 'EEE, MMM d')
+    : format(new Date(), 'EEE, MMM d');
 
   if (!roadmaps || roadmaps.length === 0) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-heading">
-            Welcome, {displayName}
-          </h1>
-          <p className="mt-1 text-sm text-text-secondary">Keep learning, stay consistent.</p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-[28px] font-bold tracking-tight text-heading">Hi {displayName}</h1>
+            <p className="mt-1 text-sm text-text-secondary">Keep learning, stay consistent!</p>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-secondary shadow-card">
+            <CalendarDays className="h-3.5 w-3.5 text-primary" strokeWidth={1.8} />
+            <span>{formattedDate}</span>
+          </div>
         </div>
 
         <EmptyState
@@ -68,143 +75,103 @@ export function DashboardPage() {
   const overallProgress =
     totalQuestions > 0 ? Math.round((totalSolvedMemberships / totalQuestions) * 100) : 0;
 
-  const dueCount = queue?.dueCount ?? 0;
-  const newSuggested = Math.min(queue?.newItems.length ?? 0, queue?.maxNewPerDay ?? 5);
-  const weeklyEvents = analytics?.weeklyActivity ?? [];
-  const hasRecentActivity = weeklyEvents.some((d) => d.count > 0);
-
   return (
-    <div className="space-y-7">
-      {/* A. Welcome section */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-6">
+      {/* Top Greeting + Date Pill */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-heading">
-            Welcome back, {displayName}
-          </h1>
-          <p className="mt-1 text-sm text-text-secondary">Keep learning, stay consistent.</p>
+          <h1 className="text-[28px] font-bold tracking-tight text-heading">Hi {displayName}</h1>
+          <p className="mt-1 text-sm text-text-secondary">Keep learning, stay consistent!</p>
         </div>
-        {queue?.localDate && (
-          <div className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-secondary shadow-card">
-            <CalendarDays className="h-3.5 w-3.5 text-primary" strokeWidth={1.8} />
-            <span>{queue.localDate}</span>
-          </div>
-        )}
+        <div className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-text-secondary shadow-card">
+          <CalendarDays className="h-3.5 w-3.5 text-text-secondary" strokeWidth={1.8} />
+          <span>{formattedDate}</span>
+        </div>
       </div>
 
-      {/* B. Progress overview cards */}
+      {/* 4 Compact Metric Cards */}
       <section aria-label="Progress overview" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label="Day Streak"
-          value={`${analytics?.currentStreak ?? 0}d`}
-          subtext={`Longest: ${analytics?.longestStreak ?? 0}d`}
-          icon={<CalendarDays className="h-5 w-5" strokeWidth={1.8} />}
+          value={analytics?.currentStreak ?? 0}
+          icon={<Zap className="h-5 w-5" strokeWidth={1.8} />}
+          iconBgClass="bg-warning-bg text-warning"
         />
         <MetricCard
           label="Total Questions"
           value={totalQuestions}
-          subtext={`${activeRoadmaps.length} active roadmap${activeRoadmaps.length === 1 ? '' : 's'}`}
           icon={<BookOpen className="h-5 w-5" strokeWidth={1.8} />}
+          iconBgClass="bg-info-bg text-info"
         />
         <MetricCard
-          label="Solved Questions"
+          label="Solved"
           value={solvedQuestions}
-          subtext="Unique problems"
           icon={<CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />}
+          iconBgClass="bg-success-bg text-success"
         />
         <MetricCard
           label="Overall Progress"
           value={`${overallProgress}%`}
-          subtext={`${totalSolvedMemberships} of ${totalQuestions} completed`}
           icon={<TrendingUp className="h-5 w-5" strokeWidth={1.8} />}
+          iconBgClass="bg-primary-light text-primary"
         />
       </section>
 
-      {/* C. Continue learning section */}
-      <section className="relative overflow-hidden rounded-lg border border-primary-border bg-surface p-6 shadow-card">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-primary-light/80"
-        />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="max-w-xl">
-            <span className="inline-flex items-center rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-medium text-primary">
-              {dueCount} due · {newSuggested} new today
-            </span>
-            <h2 className="mt-2.5 text-lg font-semibold text-heading">Continue Your DSA Journey</h2>
-            <p className="mt-1 text-sm text-text-secondary">
+      {/* Continue Your DSA Journey Hero Card */}
+      <section className="relative overflow-hidden rounded-lg border border-primary-border bg-gradient-to-r from-[#EEF0FF] via-[#F4F5FF] to-[#E8EBFF] p-6 shadow-card sm:p-7">
+        <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+          <div className="max-w-md space-y-3">
+            <h2 className="text-xl font-bold text-heading">Continue Your DSA Journey</h2>
+            <p className="text-sm leading-relaxed text-text-secondary">
               Revise due questions, solve new ones and stay on track with your roadmap.
             </p>
+            <div className="pt-1">
+              <Link to="/app/today">
+                <Button size="lg">
+                  Go to Today
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+                </Button>
+              </Link>
+            </div>
           </div>
-          <Link to="/app/today">
-            <Button size="lg">
-              Go to Today&apos;s Tasks
-              <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-            </Button>
-          </Link>
+
+          {/* Clean geometric laptop + books vector illustration */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 130"
+            className="hidden h-32 w-56 shrink-0 md:block"
+          >
+            {/* Soft shadow base */}
+            <ellipse cx="120" cy="116" rx="100" ry="6" fill="#C7D2FE" opacity="0.6" />
+            {/* Potted plant */}
+            <rect x="28" y="90" width="18" height="22" rx="3" fill="#6366F1" opacity="0.7" />
+            <path d="M37,90 C28,74 22,68 28,60 C34,68 37,76 37,90 Z" fill="#818CF8" />
+            <path d="M37,90 C46,72 52,66 46,58 C40,66 37,76 37,90 Z" fill="#6366F1" />
+            {/* Laptop screen */}
+            <rect x="74" y="24" width="96" height="66" rx="6" fill="#4338CA" />
+            <rect x="79" y="29" width="86" height="54" rx="3" fill="#EEF0FF" />
+            {/* Code symbol </> */}
+            <text
+              x="122"
+              y="62"
+              textAnchor="middle"
+              fill="#5145E5"
+              fontSize="22"
+              fontWeight="700"
+              fontFamily="monospace"
+            >
+              &lt;/&gt;
+            </text>
+            {/* Laptop base */}
+            <path d="M62,92 L182,92 L190,104 L54,104 Z" fill="#818CF8" />
+            <rect x="108" y="95" width="28" height="3" rx="1.5" fill="#EEF0FF" />
+            {/* Stacked books */}
+            <rect x="184" y="84" width="38" height="9" rx="2" fill="#4338CA" />
+            <rect x="187" y="75" width="32" height="9" rx="2" fill="#6366F1" />
+            <rect x="182" y="93" width="42" height="11" rx="2" fill="#818CF8" />
+          </svg>
         </div>
       </section>
-
-      {/* Active Roadmaps Summary */}
-      <SectionCard
-        title="Your Roadmaps"
-        subtitle="Track completion across your active study plans"
-        actions={
-          <Link to="/app/roadmaps">
-            <Button variant="ghost" size="sm">
-              View all
-            </Button>
-          </Link>
-        }
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          {activeRoadmaps.map((rm) => {
-            const pct =
-              rm.totalQuestions > 0
-                ? Math.round((rm.solvedQuestions / rm.totalQuestions) * 100)
-                : 0;
-            return (
-              <Link
-                key={rm.id}
-                to={`/app/roadmaps/${rm.id}`}
-                className="block rounded-md border border-border bg-surface p-4 transition-all duration-150 hover:border-primary-border hover:shadow-hover"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="truncate text-[15px] font-semibold text-heading">{rm.name}</h3>
-                  <span className="text-xs font-semibold text-primary">{pct}%</span>
-                </div>
-                <p className="mt-1 text-xs text-text-secondary">
-                  {rm.totalQuestions === 0
-                    ? 'No questions yet'
-                    : `${rm.solvedQuestions} of ${rm.totalQuestions} questions solved`}
-                </p>
-                <ProgressBar
-                  value={rm.solvedQuestions}
-                  max={rm.totalQuestions}
-                  label={`${rm.name} progress`}
-                  className="mt-3"
-                />
-              </Link>
-            );
-          })}
-        </div>
-      </SectionCard>
-
-      {/* D. Optional recent activity (omitted if no activity data) */}
-      {hasRecentActivity && (
-        <SectionCard title="Recent 7-Day Activity" subtitle="Completed solves and revisions">
-          <div className="grid grid-cols-7 gap-2">
-            {weeklyEvents.map((day) => (
-              <div
-                key={day.date}
-                className="flex flex-col items-center rounded-sm border border-border-light bg-bg px-2 py-2.5 text-center"
-              >
-                <span className="text-[11px] text-text-subtle">{day.date.slice(5)}</span>
-                <span className="mt-1 text-sm font-semibold text-heading">{day.count}</span>
-              </div>
-            ))}
-          </div>
-        </SectionCard>
-      )}
     </div>
   );
 }

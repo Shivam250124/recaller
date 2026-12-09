@@ -1,9 +1,9 @@
 import * as React from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  Brain,
   CalendarCheck,
   ChartNoAxesCombined,
+  Code2,
   LayoutDashboard,
   LogOut,
   Map,
@@ -11,7 +11,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  UserRound,
   X,
 } from 'lucide-react';
 import { useSession } from '@/features/auth/useSession';
@@ -32,6 +31,8 @@ export function AppShell() {
   const [tabletCollapsed, setTabletCollapsed] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
+  const initial = (user?.email?.trim().charAt(0) || 'U').toUpperCase();
+
   const handleSignOut = async () => {
     await signOut();
     navigate('/login', { replace: true });
@@ -48,18 +49,18 @@ export function AppShell() {
         <aside
           aria-label="Primary navigation"
           className={cn(
-            'hidden border-r border-border bg-surface transition-[width] duration-150 md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between',
+            'relative hidden overflow-hidden border-r border-border bg-surface transition-[width] duration-150 md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between',
             tabletCollapsed ? 'md:w-[72px] lg:w-60' : 'md:w-56 lg:w-60',
           )}
         >
-          <div>
-            <div className="flex h-16 items-center justify-between border-b border-border-light px-4">
+          <div className="relative z-10">
+            <div className="flex h-16 items-center justify-between px-5">
               <Link
                 to="/app"
                 className="flex items-center gap-2.5 text-[17px] font-bold text-heading"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-primary text-primary-fg">
-                  <Brain className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-primary text-primary-fg shadow-card">
+                  <Code2 className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
                 </div>
                 <span className={cn(tabletCollapsed && 'md:hidden lg:inline')}>Recallr</span>
               </Link>
@@ -77,7 +78,7 @@ export function AppShell() {
               </button>
             </div>
 
-            <nav className="space-y-1 p-3">
+            <nav className="mt-2 space-y-1 px-3">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -115,35 +116,27 @@ export function AppShell() {
             </nav>
           </div>
 
-          <div className="border-t border-border-light p-3">
-            <div
-              className={cn(
-                'mb-2 flex items-center gap-2.5 rounded-sm px-2.5 py-2',
-                tabletCollapsed && 'md:justify-center lg:justify-start',
-              )}
-              title={user?.email ?? ''}
-            >
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary">
-                <UserRound className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <span
-                className={cn(
-                  'truncate text-xs font-medium text-text-secondary',
-                  tabletCollapsed && 'md:hidden lg:inline',
-                )}
-              >
-                {user?.email}
-              </span>
-            </div>
+          <div className="relative z-10 p-3">
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium text-text-secondary transition-colors duration-150 hover:bg-surface-muted hover:text-heading"
+              className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium text-text-secondary transition-colors duration-150 hover:bg-white/70 hover:text-heading"
             >
               <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
               <span className={cn(tabletCollapsed && 'md:hidden lg:inline')}>Sign out</span>
             </button>
           </div>
+
+          {/* Subtle bottom-left wave decoration */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 90"
+            className="pointer-events-none absolute bottom-0 left-0 w-full opacity-75"
+            preserveAspectRatio="none"
+          >
+            <path d="M0,40 C60,10 130,75 240,30 L240,90 L0,90 Z" fill="#EEF0FF" />
+            <path d="M0,62 C80,35 160,85 240,52 L240,90 L0,90 Z" fill="#DCDDFE" opacity="0.55" />
+          </svg>
         </aside>
 
         {/* Main Column */}
@@ -152,41 +145,44 @@ export function AppShell() {
           <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
             <Link to="/app" className="flex items-center gap-2 font-bold text-heading">
               <div className="flex h-7 w-7 items-center justify-center rounded-sm bg-primary text-primary-fg">
-                <Brain className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+                <Code2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </div>
               <span>Recallr</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
-              className="rounded-sm p-2 text-text hover:bg-surface-muted"
-            >
-              <Menu className="h-5 w-5" strokeWidth={1.8} />
-            </button>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/app/settings"
+                aria-label="Account settings"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-fg"
+              >
+                {initial}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open menu"
+                className="rounded-sm p-2 text-text hover:bg-surface-muted"
+              >
+                <Menu className="h-5 w-5" strokeWidth={1.8} />
+              </button>
+            </div>
           </header>
 
           {/* Desktop / Tablet Top Bar */}
-          <header className="hidden h-16 items-center justify-between border-b border-border bg-surface px-7 lg:px-8 md:flex">
-            <p className="text-[13px] font-medium text-text-secondary">
-              DSA Revision &amp; Spaced Repetition
-            </p>
+          <header className="hidden h-16 items-center justify-end gap-3 px-7 lg:px-8 md:flex">
             <Link
               to="/app/settings"
-              className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+              title={user?.email ?? 'Account settings'}
+              aria-label="Account settings"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-fg shadow-card transition-colors hover:bg-primary-hover"
             >
-              <UserRound
-                className="h-3.5 w-3.5 text-primary"
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
-              <span className="max-w-[200px] truncate">{user?.email}</span>
+              {initial}
             </Link>
           </header>
 
           <main
             id="main-content"
-            className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-7 lg:px-8 lg:py-8"
+            className="mx-auto w-full max-w-5xl flex-1 px-4 pb-8 pt-2 md:px-7 lg:px-8"
           >
             <ErrorBoundary>
               <Outlet />
