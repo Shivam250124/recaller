@@ -54,6 +54,8 @@ export interface DailyQueuePayload {
   maxReviewsPerDay: number;
   dueCount: number;
   overdueCount: number;
+  newDoneToday?: number;
+  reviewsDoneToday?: number;
   dueItems: DueQueueItem[];
   newItems: NewQueueItem[];
   completedToday: CompletedTodayItem[];

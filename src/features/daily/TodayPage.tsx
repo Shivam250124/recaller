@@ -38,15 +38,27 @@ export function TodayPage() {
   const saveDefaultMode = useSaveDefaultWorkloadMode();
   const { pushToast } = useToast();
 
-  const [activeBucket, setActiveBucket] = React.useState<ActiveBucket>('review');
+  const [activeBucket, setActiveBucket] = React.useState<ActiveBucket | null>(null);
   const [showAllDue, setShowAllDue] = React.useState(false);
   const [attemptTarget, setAttemptTarget] = React.useState<RecordAttemptTarget | null>(null);
+
+  React.useEffect(() => {
+    if (!queue || activeBucket !== null) return;
+    if (queue.workloadMode === 'bare_minimum') {
+      setActiveBucket('bare_minimum');
+    } else if (queue.dueCount === 0 && queue.newItems.length > 0) {
+      setActiveBucket('new');
+    } else {
+      setActiveBucket('review');
+    }
+  }, [queue, activeBucket]);
 
   if (isLoading || !queue) {
     return <PageSkeleton />;
   }
 
-  const modeOverride = activeBucket === 'bare_minimum' ? 'bare_minimum' : null;
+  const currentBucket: ActiveBucket = activeBucket ?? 'review';
+  const modeOverride = currentBucket === 'bare_minimum' ? 'bare_minimum' : null;
   const view = computeEffectiveQueue(queue, modeOverride, showAllDue);
   const bareMinCount =
     view.bareMinimumDue.length > 0 ? view.bareMinimumDue.length : view.bareMinimumNew ? 1 : 0;
@@ -75,6 +87,18 @@ export function TodayPage() {
         }
       />
 
+      {queue.workloadMode === 'bare_minimum' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary-border bg-primary-subtle px-4 py-2.5 text-xs text-heading">
+          <span>
+            <strong>Bare Minimum Mode</strong> is enabled in your Settings (limits daily new
+            questions to 1 when no reviews are due).
+          </span>
+          <Link to="/app/settings" className="font-semibold text-primary-dark hover:underline">
+            Change in Settings
+          </Link>
+        </div>
+      )}
+
       {/* Daily Progress Summary */}
       <SectionCard>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -102,7 +126,7 @@ export function TodayPage() {
         <div
           className={cn(
             'flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface px-5 py-4 shadow-card transition-all duration-150',
-            activeBucket === 'review'
+            currentBucket === 'review'
               ? 'border-primary-border ring-1 ring-primary/25'
               : 'border-border',
           )}
@@ -113,12 +137,14 @@ export function TodayPage() {
             </div>
             <div>
               <h2 className="text-[16px] font-semibold text-heading">Review</h2>
-              <p className="text-[13px] text-text-secondary">Revise due questions (FSRS)</p>
+              <p className="text-[13px] text-text-secondary">
+                Revise due questions (limit {queue.maxReviewsPerDay}/day)
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <span className="flex h-8 min-w-[32px] items-center justify-center rounded-full bg-surface-muted px-2.5 text-sm font-semibold text-heading">
-              {queue.dueCount}
+              {view.visibleDue.length}
             </span>
             <Button size="sm" onClick={() => setActiveBucket('review')}>
               <Play className="h-3.5 w-3.5" strokeWidth={2} />
@@ -131,7 +157,7 @@ export function TodayPage() {
         <div
           className={cn(
             'flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface px-5 py-4 shadow-card transition-all duration-150',
-            activeBucket === 'new'
+            currentBucket === 'new'
               ? 'border-primary-border ring-1 ring-primary/25'
               : 'border-border',
           )}
@@ -143,7 +169,8 @@ export function TodayPage() {
             <div>
               <h2 className="text-[16px] font-semibold text-heading">New Questions</h2>
               <p className="text-[13px] text-text-secondary">
-                Practice new questions from your roadmap
+                Practice new questions from your roadmap ({view.newDoneToday}/{queue.maxNewPerDay}{' '}
+                done today)
               </p>
             </div>
           </div>
@@ -162,7 +189,7 @@ export function TodayPage() {
         <div
           className={cn(
             'flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-primary-subtle px-5 py-4 shadow-card transition-all duration-150',
-            activeBucket === 'bare_minimum'
+            currentBucket === 'bare_minimum'
               ? 'border-primary ring-1 ring-primary/30'
               : 'border-primary-border',
           )}
@@ -191,9 +218,9 @@ export function TodayPage() {
       </div>
 
       {/* Active Queue List */}
-      {activeBucket === 'review' && (
+      {currentBucket === 'review' && (
         <SectionCard
-          title={`Due for Revision (${queue.dueCount})`}
+          title={`Due for Revision (${view.visibleDue.length})`}
           subtitle="Questions scheduled by spaced repetition"
           actions={
             queue.dueCount > view.visibleDue.length ? (
@@ -280,7 +307,7 @@ export function TodayPage() {
         </SectionCard>
       )}
 
-      {activeBucket === 'new' && (
+      {currentBucket === 'new' && (
         <SectionCard
           title={`New Questions (${view.visibleNew.length})`}
           subtitle="Practice new problems from your active roadmaps"
@@ -353,7 +380,7 @@ export function TodayPage() {
         </SectionCard>
       )}
 
-      {activeBucket === 'bare_minimum' && (
+      {currentBucket === 'bare_minimum' && (
         <SectionCard
           title="Bare Minimum Priority Queue"
           subtitle="Busy day? Complete these priority items to keep your streak alive."
