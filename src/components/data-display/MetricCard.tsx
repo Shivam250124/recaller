@@ -6,7 +6,7 @@ export function MetricCard({
   value,
   subtext,
   icon,
-  iconBgClass = 'bg-primary-light text-primary',
+  iconBgClass = 'bg-primary-light text-primary-dark',
   className,
 }: {
   label: string;
@@ -34,7 +34,7 @@ export function MetricCard({
       <div className="min-w-0">
         <p className="text-xl font-bold leading-tight tracking-tight text-heading">{value}</p>
         <p className="mt-0.5 text-xs font-medium text-text-secondary">{label}</p>
-        {subtext && <p className="mt-0.5 truncate text-[11px] text-text-subtle">{subtext}</p>}
+        {subtext && <p className="mt-0.5 truncate text-[11px] text-text-muted">{subtext}</p>}
       </div>
     </div>
   );

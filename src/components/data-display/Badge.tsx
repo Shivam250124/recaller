@@ -12,11 +12,11 @@ export function Badge({
 }) {
   const styles = {
     neutral: 'border-border bg-surface-muted text-text-secondary',
-    primary: 'border-primary-border bg-primary-light text-primary',
-    success: 'border-transparent bg-success-bg text-success',
-    warning: 'border-transparent bg-warning-bg text-warning',
+    primary: 'border-primary-border bg-primary-light text-primary-dark',
+    success: 'border-success-border bg-success-bg text-success-dark',
+    warning: 'border-primary-border bg-primary-subtle text-primary-dark',
     danger: 'border-transparent bg-danger-bg text-danger',
-    info: 'border-transparent bg-info-bg text-info',
+    info: 'border-primary-border bg-primary-subtle text-primary-dark',
   }[variant];
 
   return (

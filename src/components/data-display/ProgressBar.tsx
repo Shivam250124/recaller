@@ -4,11 +4,13 @@ export function ProgressBar({
   value,
   max,
   label,
+  tone = 'success',
   className,
 }: {
   value: number;
   max: number;
   label?: string;
+  tone?: 'success' | 'primary';
   className?: string;
 }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, Math.round((value / max) * 100))) : 0;
@@ -23,7 +25,10 @@ export function ProgressBar({
       className={cn('h-2 w-full overflow-hidden rounded-full bg-border', className)}
     >
       <div
-        className="h-full rounded-full bg-primary transition-all duration-200"
+        className={cn(
+          'h-full rounded-full transition-all duration-300',
+          tone === 'primary' ? 'bg-primary' : 'bg-success',
+        )}
         style={{ width: `${pct}%` }}
       />
     </div>

@@ -20,7 +20,7 @@ export function LandingPage() {
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2 text-lg font-bold text-text">
-            <Brain className="h-6 w-6 text-primary" aria-hidden="true" />
+            <Brain className="h-6 w-6 text-primary-dark" aria-hidden="true" />
             <span>Recallr</span>
           </Link>
           <div className="flex items-center gap-3">

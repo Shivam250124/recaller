@@ -118,8 +118,8 @@ export function RecordAttemptDialog({ target, timezone, onClose }: RecordAttempt
   return (
     <Dialog.Root open={Boolean(target)} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-surface p-6 shadow-xl">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-heading/40" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-surface-elevated p-6 shadow-hover">
           <div className="flex items-start justify-between gap-4">
             <div>
               <Dialog.Title className="text-lg font-semibold text-text">
@@ -145,7 +145,7 @@ export function RecordAttemptDialog({ target, timezone, onClose }: RecordAttempt
               href={target.canonicalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary-dark hover:underline"
             >
               Open problem on LeetCode
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

@@ -90,7 +90,7 @@ export function QuestionDetailPage() {
               href={question.canonical_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+              className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary-dark hover:underline"
             >
               Open on LeetCode
               <ExternalLink className="h-4 w-4" aria-hidden="true" />

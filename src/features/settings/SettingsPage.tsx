@@ -92,51 +92,51 @@ export function SettingsPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Tabs.Root defaultValue="account" className="space-y-5">
-          {/* Pill Tabs matching reference */}
+          {/* Warm Pill Tabs */}
           <Tabs.List className="flex flex-wrap gap-2">
             <Tabs.Trigger
               value="account"
-              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-fg"
+              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-fg"
             >
               <UserRound className="h-4 w-4" strokeWidth={1.8} />
               Account
             </Tabs.Trigger>
             <Tabs.Trigger
               value="study"
-              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-fg"
+              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-fg"
             >
               <BookOpen className="h-4 w-4" strokeWidth={1.8} />
               Study
             </Tabs.Trigger>
             <Tabs.Trigger
               value="reminder"
-              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-fg"
+              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-fg"
             >
               <Bell className="h-4 w-4" strokeWidth={1.8} />
               Reminder
             </Tabs.Trigger>
             <Tabs.Trigger
               value="appearance"
-              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-fg"
+              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-fg"
             >
               <Palette className="h-4 w-4" strokeWidth={1.8} />
               Appearance
             </Tabs.Trigger>
             <Tabs.Trigger
               value="data"
-              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-fg"
+              className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-fg"
             >
               <Database className="h-4 w-4" strokeWidth={1.8} />
               Data
             </Tabs.Trigger>
           </Tabs.List>
 
-          {/* Account Tab (2-column Profile + Study Preferences matching reference) */}
+          {/* Account Tab */}
           <Tabs.Content value="account" className="grid gap-6 lg:grid-cols-2">
             <SectionCard title="Profile">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-light text-xl font-bold text-primary">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-light text-xl font-bold text-primary-dark">
                     {initial}
                   </div>
                   <div className="min-w-0">
@@ -213,7 +213,7 @@ export function SettingsPage() {
                     }
                     className="relative h-6 w-11 rounded-full bg-border transition-colors data-[state=checked]:bg-primary"
                   >
-                    <Switch.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[22px]" />
+                    <Switch.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-surface-elevated shadow transition-transform data-[state=checked]:translate-x-[22px]" />
                   </Switch.Root>
                 </div>
               </div>
@@ -274,7 +274,7 @@ export function SettingsPage() {
                     onClick={() =>
                       setValue('timezone', getBrowserTimezone(), { shouldDirty: true })
                     }
-                    className="text-xs font-medium text-primary hover:underline"
+                    className="text-xs font-medium text-primary-dark hover:underline"
                   >
                     Use browser timezone
                   </button>
@@ -292,12 +292,12 @@ export function SettingsPage() {
             <SectionCard title="Appearance" subtitle="Theme preferences" className="max-w-xl">
               <div className="flex items-center justify-between rounded-sm border border-border bg-bg p-3">
                 <div>
-                  <p className="text-sm font-medium text-heading">Light Theme</p>
+                  <p className="text-sm font-medium text-heading">Warm Ivory Theme</p>
                   <p className="text-xs text-text-secondary">
-                    Default clean workspace designed for long study sessions.
+                    Warm cream surfaces with saffron highlights and forest green completion states.
                   </p>
                 </div>
-                <span className="rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-medium text-primary">
+                <span className="rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-semibold text-primary-dark">
                   Active
                 </span>
               </div>

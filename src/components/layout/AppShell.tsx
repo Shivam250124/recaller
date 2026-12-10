@@ -49,7 +49,7 @@ export function AppShell() {
         <aside
           aria-label="Primary navigation"
           className={cn(
-            'relative hidden overflow-hidden border-r border-border bg-surface transition-[width] duration-150 md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between',
+            'relative hidden overflow-hidden border-r border-border bg-sidebar transition-[width] duration-150 md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-between',
             tabletCollapsed ? 'md:w-[72px] lg:w-60' : 'md:w-56 lg:w-60',
           )}
         >
@@ -90,7 +90,7 @@ export function AppShell() {
                       cn(
                         'flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors duration-150',
                         isActive
-                          ? 'bg-primary-light text-primary'
+                          ? 'bg-primary-light font-semibold text-primary-dark'
                           : 'text-text-secondary hover:bg-surface-muted hover:text-heading',
                       )
                     }
@@ -100,7 +100,7 @@ export function AppShell() {
                         <Icon
                           className={cn(
                             'h-[18px] w-[18px] shrink-0',
-                            isActive ? 'text-primary' : 'text-text-secondary',
+                            isActive ? 'text-primary-dark' : 'text-text-secondary',
                           )}
                           strokeWidth={1.8}
                           aria-hidden="true"
@@ -120,29 +120,29 @@ export function AppShell() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium text-text-secondary transition-colors duration-150 hover:bg-white/70 hover:text-heading"
+              className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium text-text-secondary transition-colors duration-150 hover:bg-surface-muted hover:text-heading"
             >
               <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
               <span className={cn(tabletCollapsed && 'md:hidden lg:inline')}>Sign out</span>
             </button>
           </div>
 
-          {/* Subtle bottom-left wave decoration */}
+          {/* Subtle warm saffron/sand wave decoration */}
           <svg
             aria-hidden="true"
             viewBox="0 0 240 90"
-            className="pointer-events-none absolute bottom-0 left-0 w-full opacity-75"
+            className="pointer-events-none absolute bottom-0 left-0 w-full opacity-80"
             preserveAspectRatio="none"
           >
-            <path d="M0,40 C60,10 130,75 240,30 L240,90 L0,90 Z" fill="#EEF0FF" />
-            <path d="M0,62 C80,35 160,85 240,52 L240,90 L0,90 Z" fill="#DCDDFE" opacity="0.55" />
+            <path d="M0,40 C60,10 130,75 240,30 L240,90 L0,90 Z" fill="#F4EBDD" />
+            <path d="M0,62 C80,35 160,85 240,52 L240,90 L0,90 Z" fill="#FCECCB" opacity="0.7" />
           </svg>
         </aside>
 
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
           {/* Mobile Top Bar */}
-          <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
+          <header className="flex h-14 items-center justify-between border-b border-border bg-sidebar px-4 md:hidden">
             <Link to="/app" className="flex items-center gap-2 font-bold text-heading">
               <div className="flex h-7 w-7 items-center justify-center rounded-sm bg-primary text-primary-fg">
                 <Code2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -153,7 +153,7 @@ export function AppShell() {
               <Link
                 to="/app/settings"
                 aria-label="Account settings"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-fg"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-fg"
               >
                 {initial}
               </Link>
@@ -174,7 +174,7 @@ export function AppShell() {
               to="/app/settings"
               title={user?.email ?? 'Account settings'}
               aria-label="Account settings"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-fg shadow-card transition-colors hover:bg-primary-hover"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg shadow-card transition-colors hover:bg-primary-hover"
             >
               {initial}
             </Link>
@@ -205,9 +205,9 @@ export function AppShell() {
             className="fixed inset-0 bg-heading/40"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 flex w-64 flex-col justify-between bg-surface p-4 shadow-xl">
+          <div className="relative z-10 flex w-64 flex-col justify-between bg-sidebar p-4 shadow-xl">
             <div>
-              <div className="flex items-center justify-between border-b border-border-light pb-3">
+              <div className="flex items-center justify-between border-b border-border pb-3">
                 <span className="font-bold text-heading">Recallr</span>
                 <button
                   type="button"
@@ -231,7 +231,7 @@ export function AppShell() {
                         cn(
                           'flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors',
                           isActive
-                            ? 'bg-primary-light text-primary'
+                            ? 'bg-primary-light font-semibold text-primary-dark'
                             : 'text-text-secondary hover:bg-surface-muted hover:text-heading',
                         )
                       }
@@ -258,7 +258,7 @@ export function AppShell() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-border bg-surface md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-border bg-sidebar md:hidden"
       >
         {NAV_ITEMS.slice(0, 4).map((item) => {
           const Icon = item.icon;
@@ -270,7 +270,7 @@ export function AppShell() {
               className={({ isActive }) =>
                 cn(
                   'flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium',
-                  isActive ? 'text-primary' : 'text-text-secondary',
+                  isActive ? 'font-semibold text-primary-dark' : 'text-text-secondary',
                 )
               }
             >

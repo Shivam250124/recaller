@@ -23,7 +23,7 @@ export function RoadmapListPage() {
         actions={
           <Link to="/app/roadmaps/new">
             <Button>
-              <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Create Roadmap
             </Button>
           </Link>
@@ -38,7 +38,7 @@ export function RoadmapListPage() {
           action={
             <Link to="/app/roadmaps/new">
               <Button>
-                <Plus className="h-4 w-4" strokeWidth={1.8} />
+                <Plus className="h-4 w-4" strokeWidth={2} />
                 Create or import roadmap
               </Button>
             </Link>
@@ -52,6 +52,7 @@ export function RoadmapListPage() {
               rm.totalQuestions > 0
                 ? Math.round((rm.solvedQuestions / rm.totalQuestions) * 100)
                 : 0;
+            const isComplete = rm.totalQuestions > 0 && rm.solvedQuestions === rm.totalQuestions;
             return (
               <div
                 key={rm.id}
@@ -61,7 +62,7 @@ export function RoadmapListPage() {
                   <div className="flex items-start justify-between gap-2">
                     <Link
                       to={`/app/roadmaps/${rm.id}`}
-                      className="text-[16px] font-semibold text-heading hover:text-primary"
+                      className="text-[16px] font-semibold text-heading hover:text-primary-dark"
                     >
                       {rm.name}
                     </Link>
@@ -95,11 +96,20 @@ export function RoadmapListPage() {
                         ? 'No questions yet'
                         : `${rm.solvedQuestions} of ${rm.totalQuestions} Questions`}
                     </span>
-                    <span className="font-semibold text-primary">{pct}% Complete</span>
+                    <span
+                      className={
+                        isComplete
+                          ? 'font-semibold text-success-dark'
+                          : 'font-semibold text-primary-dark'
+                      }
+                    >
+                      {pct}% Complete
+                    </span>
                   </div>
                   <ProgressBar
                     value={rm.solvedQuestions}
                     max={rm.totalQuestions}
+                    tone={isComplete ? 'success' : 'primary'}
                     label={`${rm.name} progress`}
                     className="mt-2"
                   />

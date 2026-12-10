@@ -10,10 +10,10 @@ interface RatingButtonsProps {
 
 const VARIANT_CLASSES: Record<RatingLabel, string> = {
   Again:
-    'border-danger/50 hover:bg-danger/10 data-[selected=true]:bg-danger data-[selected=true]:text-danger-fg',
-  Hard: 'border-warning/50 hover:bg-warning/10 data-[selected=true]:bg-warning data-[selected=true]:text-warning-fg',
-  Good: 'border-primary/50 hover:bg-primary/10 data-[selected=true]:bg-primary data-[selected=true]:text-primary-fg',
-  Easy: 'border-success/50 hover:bg-success/10 data-[selected=true]:bg-success data-[selected=true]:text-success-fg',
+    'border-border bg-surface hover:bg-danger-bg/60 data-[selected=true]:border-danger data-[selected=true]:bg-danger data-[selected=true]:text-danger-fg',
+  Hard: 'border-border bg-surface hover:bg-primary-subtle data-[selected=true]:border-primary data-[selected=true]:bg-primary data-[selected=true]:text-primary-fg',
+  Good: 'border-border bg-surface hover:bg-success-subtle data-[selected=true]:border-success data-[selected=true]:bg-success data-[selected=true]:text-success-fg',
+  Easy: 'border-border bg-surface hover:bg-success-subtle data-[selected=true]:border-success-dark data-[selected=true]:bg-success-dark data-[selected=true]:text-success-fg',
 };
 
 export function RatingButtons({ value, onChange, disabled }: RatingButtonsProps) {
@@ -31,12 +31,12 @@ export function RatingButtons({ value, onChange, disabled }: RatingButtonsProps)
             disabled={disabled}
             onClick={() => onChange(option.label)}
             className={cn(
-              'flex flex-col items-start rounded-md border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50',
+              'flex flex-col items-start rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50',
               VARIANT_CLASSES[option.label],
             )}
           >
             <span className="text-sm font-semibold">{option.label}</span>
-            <span className={cn('mt-0.5 text-xs', selected ? 'opacity-90' : 'text-text-muted')}>
+            <span className={cn('mt-0.5 text-xs', selected ? 'opacity-90' : 'text-text-secondary')}>
               {option.meaning}
             </span>
           </button>

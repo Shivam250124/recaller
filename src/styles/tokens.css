@@ -1,47 +1,55 @@
 :root {
-  /* Primary colors */
-  --color-primary: #5145e5;
-  --color-primary-hover: #4338ca;
-  --color-primary-fg: #ffffff;
-  --color-primary-light: #eef0ff;
-  --color-primary-border: #dcddfe;
-  --color-secondary-accent: #3b82f6;
+  /* Backgrounds */
+  --color-bg: #f8f3e9;
+  --color-bg-secondary: #f4ebdd;
+  --color-surface: #fffcf6;
+  --color-surface-elevated: #fffdf9;
+  --color-surface-muted: #f3ebdd;
+  --color-sidebar: #f6f0e5;
 
-  /* Background colors */
-  --color-bg: #f8fafc;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f1f5f9;
+  /* Saffron primary accent */
+  --color-primary: #d99024;
+  --color-primary-hover: #bf7817;
+  --color-primary-dark: #a85d12;
+  --color-primary-fg: #241d15;
+  --color-primary-light: #fceccb;
+  --color-primary-subtle: #fff6e5;
+  --color-primary-border: #efd5a7;
 
-  /* Text colors */
-  --color-heading: #111827;
-  --color-text: #334155;
-  --color-text-secondary: #64748b;
-  --color-text-muted: #64748b;
-  --color-text-subtle: #94a3b8;
-  --color-text-disabled: #cbd5e1;
-
-  /* Borders & shadows */
-  --color-border: #e5e7eb;
-  --color-border-light: #f1f5f9;
-  --color-divider: #e2e8f0;
-  --shadow-card: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-  --shadow-hover: 0 4px 12px -2px rgba(15, 23, 42, 0.08);
-
-  /* Status colors */
-  --color-success: #16a34a;
-  --color-success-bg: #dcfce7;
+  /* Forest green completion & success */
+  --color-success: #347653;
+  --color-success-hover: #286143;
+  --color-success-dark: #24553b;
+  --color-success-bg: #e3f0e5;
+  --color-success-subtle: #f0f7f0;
+  --color-success-border: #c6dec9;
   --color-success-fg: #ffffff;
 
-  --color-warning: #d97706;
-  --color-warning-bg: #fef3c7;
-  --color-warning-fg: #ffffff;
+  /* Typography */
+  --color-heading: #342f29;
+  --color-text: #453d34;
+  --color-text-secondary: #756b60;
+  --color-text-muted: #9a8f82;
+  --color-text-disabled: #b7aa9a;
 
-  --color-danger: #dc2626;
+  /* Borders & shadows */
+  --color-border: #e8dfd1;
+  --color-border-light: #efe7da;
+  --color-divider: #e9e0d4;
+  --shadow-card: 0 1px 3px 0 rgba(73, 54, 31, 0.045);
+  --shadow-hover: 0 6px 16px -4px rgba(73, 54, 31, 0.09);
+
+  /* Semantic status (warm-harmonized) */
+  --color-warning: #a85d12;
+  --color-warning-bg: #fceccb;
+  --color-warning-fg: #241d15;
+
+  --color-danger: #b91c1c;
   --color-danger-bg: #fee2e2;
   --color-danger-fg: #ffffff;
 
-  --color-info: #2563eb;
-  --color-info-bg: #dbeafe;
+  --color-info: #a85d12;
+  --color-info-bg: #fff6e5;
 
   /* Radii */
   --radius-sm: 0.5rem;

@@ -67,7 +67,7 @@ export function ForgotPasswordPage() {
               {isSubmitting ? 'Sending...' : 'Send reset link'}
             </Button>
             <div className="text-center">
-              <Link to="/login" className="text-sm text-primary hover:underline">
+              <Link to="/login" className="text-sm font-medium text-primary-dark hover:underline">
                 Back to login
               </Link>
             </div>

@@ -21,7 +21,8 @@ import { useRoadmaps } from '@/features/roadmaps/hooks';
 import type { AnalyticsPeriod } from '@/types/domain';
 import { useAnalytics } from './hooks';
 
-const RATING_COLORS = ['#16a34a', '#3b82f6', '#5145e5', '#d97706'];
+// Forest green for Good, Saffron for Hard, Warm red for Again, Dark green for Easy
+const RATING_COLORS = ['#347653', '#D99024', '#B91C1C', '#24553B'];
 
 export function AnalyticsPage() {
   const [period, setPeriod] = React.useState<AnalyticsPeriod>('30d');
@@ -91,25 +92,25 @@ export function AnalyticsPage() {
           label="Solved"
           value={analytics.uniqueSolved}
           icon={<CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />}
-          iconBgClass="bg-success-bg text-success"
+          iconBgClass="bg-success-bg text-success-dark"
         />
         <MetricCard
           label="Total Questions"
           value={totalQuestions}
           icon={<BookOpen className="h-5 w-5" strokeWidth={1.8} />}
-          iconBgClass="bg-info-bg text-info"
+          iconBgClass="bg-bg-secondary text-heading"
         />
         <MetricCard
           label="Progress"
           value={`${overallProgress}%`}
           icon={<TrendingUp className="h-5 w-5" strokeWidth={1.8} />}
-          iconBgClass="bg-primary-light text-primary"
+          iconBgClass="bg-success-bg text-success-dark"
         />
         <MetricCard
           label="Day Streak"
           value={analytics.currentStreak}
           icon={<Zap className="h-5 w-5" strokeWidth={1.8} />}
-          iconBgClass="bg-warning-bg text-warning"
+          iconBgClass="bg-primary-light text-primary-dark"
         />
       </div>
 
@@ -134,10 +135,11 @@ export function AnalyticsPage() {
                       <ProgressBar
                         value={rm.solvedQuestions}
                         max={rm.totalQuestions}
+                        tone="success"
                         label={`${rm.name} progress`}
                       />
                     </div>
-                    <span className="col-span-2 text-right text-xs font-semibold text-text-secondary">
+                    <span className="col-span-2 text-right text-xs font-semibold text-success-dark">
                       {pct}%
                     </span>
                   </div>
@@ -198,7 +200,7 @@ export function AnalyticsPage() {
           )}
 
           <details className="mt-4">
-            <summary className="cursor-pointer text-xs font-medium text-primary">
+            <summary className="cursor-pointer text-xs font-medium text-primary-dark">
               View data table
             </summary>
             <table className="mt-2 w-full text-left text-xs">
@@ -226,27 +228,27 @@ export function AnalyticsPage() {
         <div className="h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={analytics.weeklyActivity}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E9E0D4" />
               <XAxis
                 dataKey="date"
                 tickFormatter={(v: string) => v.slice(5)}
-                tick={{ fontSize: 11, fill: '#64748b' }}
+                tick={{ fontSize: 11, fill: '#756B60' }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
                 allowDecimals={false}
-                tick={{ fontSize: 11, fill: '#64748b' }}
+                tick={{ fontSize: 11, fill: '#756B60' }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip />
-              <Bar dataKey="count" name="Reviews" fill="#5145e5" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="count" name="Reviews" fill="#D99024" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
         <details className="mt-3">
-          <summary className="cursor-pointer text-xs font-medium text-primary">
+          <summary className="cursor-pointer text-xs font-medium text-primary-dark">
             View data table
           </summary>
           <table className="mt-2 w-full text-left text-xs">

@@ -16,6 +16,7 @@ import { Badge } from '@/components/data-display/Badge';
 import { PageHeader } from '@/components/data-display/PageHeader';
 import { SectionCard } from '@/components/data-display/SectionCard';
 import { EmptyState } from '@/components/data-display/EmptyState';
+import { ProgressBar } from '@/components/data-display/ProgressBar';
 import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { useToast } from '@/components/feedback/ToastProvider';
 import { formatDueLabel, formatInUserTimezone } from '@/lib/datetime';
@@ -68,25 +69,46 @@ export function TodayPage() {
         subtitle="Questions for revision and new practice"
         actions={
           <div className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-text-secondary shadow-card">
-            <CalendarDays className="h-3.5 w-3.5 text-text-secondary" strokeWidth={1.8} />
+            <CalendarDays className="h-3.5 w-3.5 text-primary-dark" strokeWidth={1.8} />
             <span>{formattedDate}</span>
           </div>
         }
       />
 
-      {/* 3 Primary Task Cards matching reference layout */}
+      {/* Daily Progress Summary */}
+      <SectionCard>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-heading">
+            {view.completedCount} of {view.plannedTotal} tasks completed today
+          </span>
+          <span className="text-xs font-medium text-success-dark">
+            {view.plannedTotal > 0
+              ? `${Math.round((view.completedCount / view.plannedTotal) * 100)}%`
+              : '0%'}
+          </span>
+        </div>
+        <ProgressBar
+          value={view.completedCount}
+          max={view.plannedTotal}
+          label="Daily progress"
+          tone="success"
+          className="mt-2.5"
+        />
+      </SectionCard>
+
+      {/* 3 Primary Task Cards */}
       <div className="space-y-3">
         {/* 1. Review */}
         <div
           className={cn(
             'flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface px-5 py-4 shadow-card transition-all duration-150',
             activeBucket === 'review'
-              ? 'border-primary-border ring-1 ring-primary/15'
+              ? 'border-primary-border ring-1 ring-primary/25'
               : 'border-border',
           )}
         >
           <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary-dark">
               <RefreshCw className="h-5 w-5" strokeWidth={1.8} />
             </div>
             <div>
@@ -110,12 +132,12 @@ export function TodayPage() {
           className={cn(
             'flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface px-5 py-4 shadow-card transition-all duration-150',
             activeBucket === 'new'
-              ? 'border-primary-border ring-1 ring-primary/15'
+              ? 'border-primary-border ring-1 ring-primary/25'
               : 'border-border',
           )}
         >
           <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-info-bg text-info">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-bg-secondary text-heading">
               <Plus className="h-5 w-5" strokeWidth={2} />
             </div>
             <div>
@@ -136,17 +158,17 @@ export function TodayPage() {
           </div>
         </div>
 
-        {/* 3. Bare Minimum */}
+        {/* 3. Bare Minimum (subtle saffron-tinted card) */}
         <div
           className={cn(
-            'flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface px-5 py-4 shadow-card transition-all duration-150',
+            'flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-primary-subtle px-5 py-4 shadow-card transition-all duration-150',
             activeBucket === 'bare_minimum'
-              ? 'border-primary-border ring-1 ring-primary/15'
-              : 'border-border',
+              ? 'border-primary ring-1 ring-primary/30'
+              : 'border-primary-border',
           )}
         >
           <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-bg text-warning">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary-dark">
               <Zap className="h-5 w-5" strokeWidth={1.8} />
             </div>
             <div>
@@ -157,7 +179,7 @@ export function TodayPage() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="flex h-8 min-w-[32px] items-center justify-center rounded-full bg-surface-muted px-2.5 text-sm font-semibold text-heading">
+            <span className="flex h-8 min-w-[32px] items-center justify-center rounded-full bg-surface px-2.5 text-sm font-semibold text-heading">
               {bareMinCount}
             </span>
             <Button size="sm" onClick={() => setActiveBucket('bare_minimum')}>
@@ -172,7 +194,7 @@ export function TodayPage() {
       {activeBucket === 'review' && (
         <SectionCard
           title={`Due for Revision (${queue.dueCount})`}
-          subtitle={`${view.completedCount} of ${view.plannedTotal} tasks completed today`}
+          subtitle="Questions scheduled by spaced repetition"
           actions={
             queue.dueCount > view.visibleDue.length ? (
               <div className="flex items-center gap-2 text-xs text-text-secondary">
@@ -188,6 +210,7 @@ export function TodayPage() {
         >
           {view.visibleDue.length === 0 ? (
             <EmptyState
+              tone="success"
               icon={<CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />}
               title="You're all caught up!"
               description="No questions are waiting for revision right now."
@@ -205,7 +228,7 @@ export function TodayPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
                           to={`/app/questions/${item.questionId}`}
-                          className="text-sm font-semibold text-heading hover:text-primary hover:underline"
+                          className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
                         >
                           {item.externalId ? `${item.externalId}. ` : ''}
                           {item.title}
@@ -216,12 +239,12 @@ export function TodayPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`Open ${item.title} on LeetCode`}
-                            className="text-text-secondary transition-colors hover:text-primary"
+                            className="text-text-secondary transition-colors hover:text-primary-dark"
                           >
                             <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
                           </a>
                         )}
-                        <Badge variant={item.isOverdue ? 'warning' : 'primary'}>
+                        <Badge variant="primary">
                           <Clock className="h-3 w-3" strokeWidth={1.8} />
                           {formatDueLabel(item.dueAt, queue.timezone)}
                         </Badge>
@@ -264,6 +287,7 @@ export function TodayPage() {
         >
           {view.visibleNew.length === 0 ? (
             <EmptyState
+              tone="success"
               icon={<CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />}
               title="You've completed your planned new questions."
               description="Open a roadmap to practice additional questions anytime."
@@ -281,7 +305,7 @@ export function TodayPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
                           to={`/app/questions/${item.questionId}`}
-                          className="text-sm font-semibold text-heading hover:text-primary hover:underline"
+                          className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
                         >
                           {item.externalId ? `${item.externalId}. ` : ''}
                           {item.title}
@@ -292,12 +316,12 @@ export function TodayPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`Open ${item.title} on LeetCode`}
-                            className="text-text-secondary transition-colors hover:text-primary"
+                            className="text-text-secondary transition-colors hover:text-primary-dark"
                           >
                             <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
                           </a>
                         )}
-                        <Badge variant="info">New</Badge>
+                        <Badge variant="neutral">New</Badge>
                       </div>
                       {primaryRoadmap && (
                         <p className="text-xs text-text-secondary">
@@ -308,7 +332,6 @@ export function TodayPage() {
 
                     <Button
                       size="sm"
-                      variant="secondary"
                       onClick={() =>
                         setAttemptTarget({
                           questionId: item.questionId,
@@ -349,6 +372,7 @@ export function TodayPage() {
         >
           {view.bareMinimumDue.length === 0 && !view.bareMinimumNew ? (
             <EmptyState
+              tone="success"
               icon={<CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />}
               title="Nothing scheduled — well done."
               description="You have no due reviews or pending new questions right now."
@@ -363,7 +387,7 @@ export function TodayPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to={`/app/questions/${item.questionId}`}
-                      className="text-sm font-semibold text-heading hover:text-primary hover:underline"
+                      className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
                     >
                       {item.title}
                     </Link>
@@ -373,12 +397,12 @@ export function TodayPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Open ${item.title} on LeetCode`}
-                        className="text-text-secondary hover:text-primary"
+                        className="text-text-secondary hover:text-primary-dark"
                       >
                         <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
                       </a>
                     )}
-                    <Badge variant="warning">{formatDueLabel(item.dueAt, queue.timezone)}</Badge>
+                    <Badge variant="primary">{formatDueLabel(item.dueAt, queue.timezone)}</Badge>
                   </div>
                   <Button
                     size="sm"
@@ -402,15 +426,14 @@ export function TodayPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to={`/app/questions/${view.bareMinimumNew.questionId}`}
-                      className="text-sm font-semibold text-heading hover:text-primary hover:underline"
+                      className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
                     >
                       {view.bareMinimumNew.title}
                     </Link>
-                    <Badge variant="info">New</Badge>
+                    <Badge variant="neutral">New</Badge>
                   </div>
                   <Button
                     size="sm"
-                    variant="secondary"
                     onClick={() =>
                       setAttemptTarget({
                         questionId: view.bareMinimumNew!.questionId,
@@ -434,17 +457,17 @@ export function TodayPage() {
       {/* Completed Today */}
       {queue.completedToday.length > 0 && (
         <SectionCard title={`Completed Today (${queue.completedToday.length})`}>
-          <ul className="divide-y divide-border-light">
+          <ul className="space-y-2">
             {queue.completedToday.map((c) => (
               <li
                 key={c.reviewId}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-success-border bg-success-subtle px-3.5 py-2.5"
               >
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-success" strokeWidth={1.8} />
+                  <CheckCircle2 className="h-4 w-4 text-success" strokeWidth={2} />
                   <Link
                     to={`/app/questions/${c.questionId}`}
-                    className="text-sm font-medium text-heading hover:text-primary hover:underline"
+                    className="text-sm font-medium text-heading hover:text-success-dark hover:underline"
                   >
                     {c.title}
                   </Link>
@@ -452,7 +475,7 @@ export function TodayPage() {
                     {ratingIntToLabel(c.rating)}
                   </Badge>
                 </div>
-                <span className="text-xs text-text-subtle">
+                <span className="text-xs text-text-secondary">
                   {formatInUserTimezone(c.reviewedAt, queue.timezone, 'HH:mm')}
                 </span>
               </li>

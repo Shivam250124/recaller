@@ -85,7 +85,7 @@ export function LoginPage() {
               <Label htmlFor="login-password">Password</Label>
               <Link
                 to="/forgot-password"
-                className="text-xs font-medium text-primary hover:underline"
+                className="text-xs font-medium text-primary-dark hover:underline"
               >
                 Forgot password?
               </Link>
@@ -112,7 +112,7 @@ export function LoginPage() {
 
         <p className="mt-6 text-center text-sm text-text-muted">
           Don&apos;t have an account?{' '}
-          <Link to="/signup" className="font-medium text-primary hover:underline">
+          <Link to="/signup" className="font-medium text-primary-dark hover:underline">
             Sign up
           </Link>
         </p>
