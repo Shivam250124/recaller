@@ -38,6 +38,31 @@ export function fromDbRating(val: number): RatingLabel {
   return INT_TO_RATING_LABEL[val] ?? 'Good';
 }
 
+function toDateIfPresent(value: unknown): Date | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (value instanceof Date) return value;
+  const parsed = new Date(String(value));
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function hydrateCard(raw: Record<string, unknown>): Card {
+  const hydrated: Record<string, unknown> = { ...raw };
+  if ('dueAt' in hydrated) {
+    hydrated.dueAt = toDateIfPresent(hydrated.dueAt) ?? new Date();
+  }
+  if ('lastReviewAt' in hydrated) {
+    hydrated.lastReviewAt = toDateIfPresent(hydrated.lastReviewAt) ?? null;
+  }
+  if ('due' in hydrated) {
+    hydrated.due = toDateIfPresent(hydrated.due) ?? new Date();
+  }
+  if ('last_review' in hydrated) {
+    hydrated.last_review = toDateIfPresent(hydrated.last_review) ?? undefined;
+  }
+  return hydrated as unknown as Card;
+}
+
 type SchedulerInstance = Awaited<ReturnType<typeof DefaultScheduler>>;
 const schedulerCache = new Map<number, Promise<SchedulerInstance>>();
 
@@ -58,7 +83,9 @@ export async function scheduleReview(params: {
   now: Date;
 }) {
   const scheduler = await getScheduler(params.desiredRetention);
-  const card = params.existingCard ?? scheduler.newCard({ now: params.now });
+  const card = params.existingCard
+    ? hydrateCard(params.existingCard as unknown as Record<string, unknown>)
+    : scheduler.newCard({ now: params.now });
   const grade = toFsrsRating(params.rating);
   const result = scheduler.review({ card, grade, now: params.now });
   return result;

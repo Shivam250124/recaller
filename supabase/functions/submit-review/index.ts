@@ -34,6 +34,8 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin');
   const corsHeaders = getCorsHeaders(origin);
 
+  try {
+
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
@@ -309,4 +311,16 @@ Deno.serve(async (req: Request) => {
     }),
     { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
   );
+  } catch (err) {
+    const durationMs = Math.round(performance.now() - startedAt);
+    console.error(
+      JSON.stringify({
+        requestId,
+        outcome: 'unhandled_error',
+        error: err instanceof Error ? err.message : String(err),
+        durationMs,
+      }),
+    );
+    return jsonError(500, 'INTERNAL', corsHeaders, { requestId });
+  }
 });
