@@ -21,6 +21,7 @@ import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { useToast } from '@/components/feedback/ToastProvider';
 import { formatDueLabel, formatInUserTimezone } from '@/lib/datetime';
 import { getUserErrorMessage } from '@/lib/errors';
+import { useSession } from '@/features/auth/useSession';
 import { ratingIntToLabel } from '@/features/reviews/ratingAdapter';
 import {
   RecordAttemptDialog,
@@ -28,12 +29,14 @@ import {
 } from '@/features/reviews/RecordAttemptDialog';
 import { useSaveDefaultWorkloadMode } from '@/features/settings/hooks';
 import { cn } from '@/lib/utils';
+import { CelebrationModal, type CelebrationKind } from './CelebrationModal';
 import { useDailyQueue } from './hooks';
 import { computeEffectiveQueue } from './queueLogic';
 
 type ActiveBucket = 'review' | 'new' | 'bare_minimum';
 
 export function TodayPage() {
+  const { user } = useSession();
   const { data: queue, isLoading } = useDailyQueue();
   const saveDefaultMode = useSaveDefaultWorkloadMode();
   const { pushToast } = useToast();
@@ -41,6 +44,9 @@ export function TodayPage() {
   const [activeBucket, setActiveBucket] = React.useState<ActiveBucket | null>(null);
   const [showAllDue, setShowAllDue] = React.useState(false);
   const [attemptTarget, setAttemptTarget] = React.useState<RecordAttemptTarget | null>(null);
+  const [celebration, setCelebration] = React.useState<CelebrationKind | null>(null);
+
+  const prevCompletedRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     if (!queue || activeBucket !== null) return;
@@ -53,6 +59,42 @@ export function TodayPage() {
     }
   }, [queue, activeBucket]);
 
+  // Celebration trigger: only when completedCount increases during this session, at most once per day
+  React.useEffect(() => {
+    if (!queue || !user?.id) return;
+
+    const fullView = computeEffectiveQueue(queue, null, false);
+    const currentCompleted = fullView.completedCount;
+
+    if (prevCompletedRef.current === null) {
+      prevCompletedRef.current = currentCompleted;
+      return;
+    }
+
+    if (currentCompleted <= prevCompletedRef.current) {
+      return;
+    }
+
+    prevCompletedRef.current = currentCompleted;
+
+    const bareMinKey = `recallr:celebrated:bare_min:${user.id}:${queue.localDate}`;
+    const fullGoalKey = `recallr:celebrated:full_goal:${user.id}:${queue.localDate}`;
+
+    const isFullGoalDone =
+      fullView.visibleDue.length === 0 && fullView.visibleNew.length === 0 && currentCompleted > 0;
+    const isBareMinDone =
+      fullView.bareMinimumTotal > 0 && fullView.bareMinimumCompleted >= fullView.bareMinimumTotal;
+
+    if (isFullGoalDone && !localStorage.getItem(fullGoalKey)) {
+      localStorage.setItem(fullGoalKey, '1');
+      localStorage.setItem(bareMinKey, '1');
+      setCelebration('full_goal');
+    } else if (isBareMinDone && !localStorage.getItem(bareMinKey)) {
+      localStorage.setItem(bareMinKey, '1');
+      setCelebration('bare_minimum');
+    }
+  }, [queue, user?.id]);
+
   if (isLoading || !queue) {
     return <PageSkeleton />;
   }
@@ -60,8 +102,7 @@ export function TodayPage() {
   const currentBucket: ActiveBucket = activeBucket ?? 'review';
   const modeOverride = currentBucket === 'bare_minimum' ? 'bare_minimum' : null;
   const view = computeEffectiveQueue(queue, modeOverride, showAllDue);
-  const bareMinCount =
-    view.bareMinimumDue.length > 0 ? view.bareMinimumDue.length : view.bareMinimumNew ? 1 : 0;
+  const bareMinRemaining = view.bareMinimumDue.length + view.bareMinimumNewItems.length;
 
   const formattedDate = format(new Date(`${queue.localDate}T12:00:00`), 'EEE, MMM d');
 
@@ -90,8 +131,8 @@ export function TodayPage() {
       {queue.workloadMode === 'bare_minimum' && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary-border bg-primary-subtle px-4 py-2.5 text-xs text-heading">
           <span>
-            <strong>Bare Minimum Mode</strong> is enabled in your Settings (limits daily new
-            questions to 1 when no reviews are due).
+            <strong>Bare Minimum Mode</strong> is enabled in your Settings (2 revisions + 1 new
+            question daily target).
           </span>
           <Link to="/app/settings" className="font-semibold text-primary-dark hover:underline">
             Change in Settings
@@ -201,13 +242,14 @@ export function TodayPage() {
             <div>
               <h2 className="text-[16px] font-semibold text-heading">Bare Minimum</h2>
               <p className="text-[13px] text-text-secondary">
-                Quick revision (high-priority questions)
+                Your minimum goal for today ({view.bareMinimumCompleted}/{view.bareMinimumTotal}{' '}
+                Completed)
               </p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <span className="flex h-8 min-w-[32px] items-center justify-center rounded-full bg-surface px-2.5 text-sm font-semibold text-heading">
-              {bareMinCount}
+              {bareMinRemaining}
             </span>
             <Button size="sm" onClick={() => setActiveBucket('bare_minimum')}>
               <Play className="h-3.5 w-3.5" strokeWidth={2} />
@@ -382,8 +424,8 @@ export function TodayPage() {
 
       {currentBucket === 'bare_minimum' && (
         <SectionCard
-          title="Bare Minimum Priority Queue"
-          subtitle="Busy day? Complete these priority items to keep your streak alive."
+          title={`Bare Minimum (${view.bareMinimumCompleted}/${view.bareMinimumTotal} Completed)`}
+          subtitle="Your minimum goal for today — up to 2 revisions + 1 new question."
           actions={
             queue.workloadMode !== 'bare_minimum' ? (
               <Button
@@ -397,12 +439,35 @@ export function TodayPage() {
             ) : undefined
           }
         >
-          {view.bareMinimumDue.length === 0 && !view.bareMinimumNew ? (
+          <ProgressBar
+            value={view.bareMinimumCompleted}
+            max={view.bareMinimumTotal}
+            tone="success"
+            label="Bare Minimum progress"
+            className="mb-4"
+          />
+
+          {view.bareMinimumNewUnavailable && (
+            <p className="mb-3 rounded-sm border border-primary-border bg-primary-subtle px-3 py-2 text-xs text-primary-dark">
+              No eligible new questions are available in your active roadmaps — showing your due
+              revisions.
+            </p>
+          )}
+
+          {bareMinRemaining === 0 ? (
             <EmptyState
               tone="success"
               icon={<CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />}
-              title="Nothing scheduled — well done."
-              description="You have no due reviews or pending new questions right now."
+              title={
+                view.bareMinimumTotal > 0
+                  ? 'Bare Minimum goal completed!'
+                  : 'Nothing scheduled — well done.'
+              }
+              description={
+                view.bareMinimumTotal > 0
+                  ? 'Even on a busy day, you made progress. Keep the consistency going!'
+                  : 'You have no due reviews or pending new questions right now.'
+              }
             />
           ) : (
             <div className="divide-y divide-border-light">
@@ -412,10 +477,12 @@ export function TodayPage() {
                   className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                 >
                   <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="primary">Revision</Badge>
                     <Link
                       to={`/app/questions/${item.questionId}`}
                       className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
                     >
+                      {item.externalId ? `${item.externalId}. ` : ''}
                       {item.title}
                     </Link>
                     {item.canonicalUrl && (
@@ -429,7 +496,9 @@ export function TodayPage() {
                         <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
                       </a>
                     )}
-                    <Badge variant="primary">{formatDueLabel(item.dueAt, queue.timezone)}</Badge>
+                    <span className="text-xs text-text-secondary">
+                      {formatDueLabel(item.dueAt, queue.timezone)}
+                    </span>
                   </div>
                   <Button
                     size="sm"
@@ -448,25 +517,41 @@ export function TodayPage() {
                   </Button>
                 </div>
               ))}
-              {view.bareMinimumNew && (
-                <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+
+              {view.bareMinimumNewItems.map((item) => (
+                <div
+                  key={item.questionId}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                >
                   <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="neutral">New</Badge>
                     <Link
-                      to={`/app/questions/${view.bareMinimumNew.questionId}`}
+                      to={`/app/questions/${item.questionId}`}
                       className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
                     >
-                      {view.bareMinimumNew.title}
+                      {item.externalId ? `${item.externalId}. ` : ''}
+                      {item.title}
                     </Link>
-                    <Badge variant="neutral">New</Badge>
+                    {item.canonicalUrl && (
+                      <a
+                        href={item.canonicalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${item.title} on LeetCode`}
+                        className="text-text-secondary hover:text-primary-dark"
+                      >
+                        <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
+                      </a>
+                    )}
                   </div>
                   <Button
                     size="sm"
                     onClick={() =>
                       setAttemptTarget({
-                        questionId: view.bareMinimumNew!.questionId,
+                        questionId: item.questionId,
                         progressId: null,
-                        title: view.bareMinimumNew!.title,
-                        canonicalUrl: view.bareMinimumNew!.canonicalUrl,
+                        title: item.title,
+                        canonicalUrl: item.canonicalUrl,
                         eventType: 'initial_solve',
                         stateVersion: null,
                       })
@@ -475,7 +560,7 @@ export function TodayPage() {
                     Record attempt
                   </Button>
                 </div>
-              )}
+              ))}
             </div>
           )}
         </SectionCard>
@@ -515,6 +600,12 @@ export function TodayPage() {
         target={attemptTarget}
         timezone={queue.timezone}
         onClose={() => setAttemptTarget(null)}
+      />
+
+      <CelebrationModal
+        kind={celebration}
+        completedCount={view.completedCount}
+        onClose={() => setCelebration(null)}
       />
     </div>
   );

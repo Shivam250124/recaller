@@ -73,20 +73,55 @@ describe('computeEffectiveQueue', () => {
     expect(light.visibleNew).toHaveLength(2);
   });
 
-  it('uses min(5, due_count) in bare_minimum, or 1 new question when due=0 and none done today', () => {
-    const withDue = makeQueue(12, 5);
-    const bm1 = computeEffectiveQueue(withDue, 'bare_minimum', false);
-    expect(bm1.visibleDue).toHaveLength(5);
-    expect(bm1.visibleNew).toHaveLength(0);
+  describe('Bare Minimum (2 revisions + 1 new, 3 slots total)', () => {
+    it('selects 2 revisions + 1 new when >=2 due reviews and new questions exist', () => {
+      const q = makeQueue(5, 10);
+      const bm = computeEffectiveQueue(q, 'bare_minimum', false);
+      expect(bm.bareMinimumDue).toHaveLength(2);
+      expect(bm.bareMinimumNewItems).toHaveLength(1);
+      expect(bm.bareMinimumTotal).toBe(3);
+      expect(bm.bareMinimumCompleted).toBe(0);
+      expect(bm.bareMinimumNewUnavailable).toBe(false);
+    });
 
-    const noDue = makeQueue(0, 5);
-    const bm2 = computeEffectiveQueue(noDue, 'bare_minimum', false);
-    expect(bm2.visibleDue).toHaveLength(0);
-    expect(bm2.visibleNew).toHaveLength(1);
-    expect(bm2.bareMinimumNew?.questionId).toBe('nq-0');
+    it('selects 1 revision + 2 new when 1 due review and new questions exist', () => {
+      const q = makeQueue(1, 10);
+      const bm = computeEffectiveQueue(q, 'bare_minimum', false);
+      expect(bm.bareMinimumDue).toHaveLength(1);
+      expect(bm.bareMinimumNewItems).toHaveLength(2);
+      expect(bm.bareMinimumTotal).toBe(3);
+    });
 
-    const noDueAfterOne = makeQueue(0, 5, { newDoneToday: 1 });
-    const bm3 = computeEffectiveQueue(noDueAfterOne, 'bare_minimum', false);
-    expect(bm3.visibleNew).toHaveLength(0);
+    it('selects 3 new when 0 due reviews and >=3 new questions exist', () => {
+      const q = makeQueue(0, 10);
+      const bm = computeEffectiveQueue(q, 'bare_minimum', false);
+      expect(bm.bareMinimumDue).toHaveLength(0);
+      expect(bm.bareMinimumNewItems).toHaveLength(3);
+      expect(bm.bareMinimumTotal).toBe(3);
+    });
+
+    it('handles no new questions available by showing up to 2 revisions with unavailable flag', () => {
+      const q2 = makeQueue(4, 0);
+      const bm2 = computeEffectiveQueue(q2, 'bare_minimum', false);
+      expect(bm2.bareMinimumDue).toHaveLength(2);
+      expect(bm2.bareMinimumNewItems).toHaveLength(0);
+      expect(bm2.bareMinimumTotal).toBe(2);
+      expect(bm2.bareMinimumNewUnavailable).toBe(true);
+
+      const q1 = makeQueue(1, 0);
+      const bm1 = computeEffectiveQueue(q1, 'bare_minimum', false);
+      expect(bm1.bareMinimumDue).toHaveLength(1);
+      expect(bm1.bareMinimumTotal).toBe(1);
+      expect(bm1.bareMinimumNewUnavailable).toBe(true);
+    });
+
+    it('tracks Bare Minimum progress without duplicating or exceeding 2 revisions', () => {
+      const q = makeQueue(4, 5, { reviewsDoneToday: 1, newDoneToday: 1 });
+      const bm = computeEffectiveQueue(q, 'bare_minimum', false);
+      expect(bm.bareMinimumDue).toHaveLength(1);
+      expect(bm.bareMinimumNewItems).toHaveLength(0);
+      expect(bm.bareMinimumCompleted).toBe(2);
+      expect(bm.bareMinimumTotal).toBe(3);
+    });
   });
 });

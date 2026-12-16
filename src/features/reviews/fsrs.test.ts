@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DefaultScheduler, Rating, type Card } from 'ts-fsrs';
+import { DefaultScheduler, Rating } from 'ts-fsrs';
 
 describe('ts-fsrs v6 smoke test', () => {
   it('creates a card and schedules all four ratings via async DefaultScheduler', async () => {
@@ -33,7 +33,7 @@ describe('ts-fsrs v6 smoke test', () => {
       ...raw,
       dueAt: new Date(String(raw.dueAt)),
       lastReviewAt: raw.lastReviewAt ? new Date(String(raw.lastReviewAt)) : null,
-    } as unknown as Card;
+    } as typeof first.card;
 
     const secondNow = new Date('2026-12-13T18:00:00.000Z');
     const second = scheduler.review({ card: hydrated, grade: Rating.Good, now: secondNow });

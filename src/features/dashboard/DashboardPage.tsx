@@ -14,19 +14,24 @@ import { Button } from '@/components/forms/Button';
 import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { MetricCard } from '@/components/data-display/MetricCard';
 import { EmptyState } from '@/components/data-display/EmptyState';
-import { SectionCard } from '@/components/data-display/SectionCard';
 import { useSession } from '@/features/auth/useSession';
-import { useProfile } from '@/features/settings/hooks';
+import { useProfile, useUserSettings } from '@/features/settings/hooks';
 import { useDailyQueue } from '@/features/daily/hooks';
 import { useAnalytics } from '@/features/analytics/hooks';
 import { useRoadmaps } from '@/features/roadmaps/hooks';
+import { YearlyHeatmap } from './YearlyHeatmap';
+import { useYearlyActivity } from './yearlyActivity';
 
 export function DashboardPage() {
   const { user } = useSession();
   const { data: profile } = useProfile();
+  const { data: settings } = useUserSettings();
   const { data: roadmaps, isLoading: roadmapsLoading } = useRoadmaps();
   const { data: queue, isLoading: queueLoading } = useDailyQueue();
   const { data: analytics, isLoading: analyticsLoading } = useAnalytics('7d', null);
+  const { data: yearlyActivity } = useYearlyActivity(
+    settings?.timezone ?? queue?.timezone ?? 'UTC',
+  );
 
   if (roadmapsLoading || queueLoading || analyticsLoading) {
     return <PageSkeleton />;
@@ -75,9 +80,6 @@ export function DashboardPage() {
   const totalSolvedMemberships = activeRoadmaps.reduce((sum, r) => sum + r.solvedQuestions, 0);
   const overallProgress =
     totalQuestions > 0 ? Math.round((totalSolvedMemberships / totalQuestions) * 100) : 0;
-
-  const weeklyEvents = analytics?.weeklyActivity ?? [];
-  const hasRecentActivity = weeklyEvents.some((d) => d.count > 0);
 
   return (
     <div className="space-y-6">
@@ -171,21 +173,14 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Recent Activity (only when real activity exists) */}
-      {hasRecentActivity && (
-        <SectionCard title="Recent 7-Day Activity" subtitle="Completed solves and revisions">
-          <div className="grid grid-cols-7 gap-2">
-            {weeklyEvents.map((day) => (
-              <div
-                key={day.date}
-                className="flex flex-col items-center rounded-sm border border-border-light bg-bg px-2 py-2.5 text-center"
-              >
-                <span className="text-[11px] text-text-muted">{day.date.slice(5)}</span>
-                <span className="mt-1 text-sm font-semibold text-heading">{day.count}</span>
-              </div>
-            ))}
-          </div>
-        </SectionCard>
+      {/* Yearly Learning Streak Heatmap */}
+      {yearlyActivity && (
+        <YearlyHeatmap
+          days={yearlyActivity.days}
+          totalActiveDays={yearlyActivity.totalActiveDays}
+          currentStreak={analytics?.currentStreak ?? 0}
+          longestStreakInYear={yearlyActivity.longestStreakInYear}
+        />
       )}
     </div>
   );
