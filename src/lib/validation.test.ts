@@ -12,6 +12,10 @@ describe('validation schemas', () => {
       slug: 'two-sum',
       canonicalUrl: 'https://leetcode.com/problems/two-sum/',
     });
+    expect(normalizeLeetCodeUrl('HTTPS://LeetCode.com/Problems/Two-Sum/')).toEqual({
+      slug: 'two-sum',
+      canonicalUrl: 'https://leetcode.com/problems/two-sum/',
+    });
     expect(normalizeLeetCodeUrl('javascript:alert(1)')).toBeNull();
     expect(leetcodeUrlSchema.safeParse('https://evil.com/problems/two-sum').success).toBe(false);
     expect(leetcodeUrlSchema.safeParse('https://leetcode.com/problems/two-sum/').success).toBe(

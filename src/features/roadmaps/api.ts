@@ -256,6 +256,8 @@ export async function addQuestionToRoadmapRpc(params: {
   title: string;
   url?: string;
   externalId?: string;
+  insertAtIndex?: number;
+  existingQuestionIds?: string[];
 }): Promise<string> {
   const { data, error } = await supabase.rpc('add_question_to_roadmap', {
     p_roadmap_id: params.roadmapId,
@@ -265,6 +267,26 @@ export async function addQuestionToRoadmapRpc(params: {
     p_external_id: params.externalId || null,
   });
   if (error) throw error;
+
+  if (
+    params.insertAtIndex !== undefined &&
+    params.existingQuestionIds &&
+    params.insertAtIndex >= 0 &&
+    params.insertAtIndex < params.existingQuestionIds.length
+  ) {
+    const { data: row, error: fetchError } = await supabase
+      .from('roadmap_questions')
+      .select('question_id')
+      .eq('id', data)
+      .single();
+    if (fetchError) throw fetchError;
+    if (row?.question_id) {
+      const nextOrder = [...params.existingQuestionIds];
+      nextOrder.splice(params.insertAtIndex, 0, row.question_id);
+      await reorderQuestionsRpc(params.topicId, nextOrder);
+    }
+  }
+
   return data;
 }
 

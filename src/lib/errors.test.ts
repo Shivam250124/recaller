@@ -18,4 +18,20 @@ describe('errors', () => {
     );
     expect(getUserErrorMessage('unknown')).toBe('Something went wrong on our side.');
   });
+
+  it('maps PostgREST plain error objects to meaningful user messages', () => {
+    expect(
+      getUserErrorMessage({
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "rq_once_per_roadmap"',
+      }),
+    ).toBe('This question (or LeetCode URL) is already in this roadmap.');
+
+    expect(
+      getUserErrorMessage({
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "topics_name_uq"',
+      }),
+    ).toBe('A checkpoint with this name already exists in this roadmap.');
+  });
 });

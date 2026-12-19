@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const LEETCODE_PROBLEM_URL_RE =
-  /^https?:\/\/(?:www\.)?leetcode\.com(?:\/[a-z]{2})?\/problems\/([a-z0-9-]+)\/?/;
+  /^https?:\/\/(?:www\.)?leetcode\.com(?:\/[a-z]{2})?\/problems\/([a-z0-9-]+)\/?/i;
 
 export function normalizeLeetCodeUrl(raw: string): { slug: string; canonicalUrl: string } | null {
   const trimmed = raw.trim();

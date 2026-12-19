@@ -10,6 +10,7 @@ import {
   Circle,
   CircleDot,
   ExternalLink,
+  GripVertical,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -49,7 +50,14 @@ export function RoadmapDetailPage() {
 
   const [expandedTopics, setExpandedTopics] = React.useState<Record<string, boolean>>({});
   const [editMode, setEditMode] = React.useState(false);
-  const [addingToTopic, setAddingToTopic] = React.useState<string | null>(null);
+  const [addingAt, setAddingAt] = React.useState<{ topicId: string; index: number } | null>(null);
+  const [addQuestionError, setAddQuestionError] = React.useState<string | null>(null);
+  const [dragState, setDragState] = React.useState<{
+    topicId: string;
+    fromIndex: number;
+    overIndex: number;
+  } | null>(null);
+  const [optimisticOrder, setOptimisticOrder] = React.useState<Record<string, string[]>>({});
   const [attemptTarget, setAttemptTarget] = React.useState<RecordAttemptTarget | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = React.useState('');
 
@@ -125,20 +133,115 @@ export function RoadmapDetailPage() {
     }
   };
 
+  const openAddForm = (topicId: string, index: number) => {
+    setExpandedTopics((prev) => ({ ...prev, [topicId]: true }));
+    setAddingAt({ topicId, index });
+    setAddQuestionError(null);
+    questionForm.reset({ title: '', url: '', externalId: '' });
+  };
+
+  const closeAddForm = () => {
+    setAddingAt(null);
+    setAddQuestionError(null);
+    questionForm.reset({ title: '', url: '', externalId: '' });
+  };
+
+  const renderInlineAddForm = (topicId: string, slotIndex: number) => (
+    <form
+      onSubmit={questionForm.handleSubmit(handleAddQuestion)}
+      className="my-2 grid gap-3 rounded-md border border-primary-border bg-bg p-3 sm:grid-cols-3"
+    >
+      <div>
+        <Label htmlFor={`q-title-${topicId}-${slotIndex}`}>Title</Label>
+        <Input
+          id={`q-title-${topicId}-${slotIndex}`}
+          placeholder="Two Sum"
+          className="mt-1"
+          {...questionForm.register('title')}
+        />
+        {questionForm.formState.errors.title && (
+          <p className="mt-1 text-xs text-danger">{questionForm.formState.errors.title.message}</p>
+        )}
+      </div>
+      <div>
+        <Label htmlFor={`q-url-${topicId}-${slotIndex}`}>LeetCode URL (optional)</Label>
+        <Input
+          id={`q-url-${topicId}-${slotIndex}`}
+          placeholder="https://leetcode.com/problems/two-sum/"
+          className="mt-1"
+          {...questionForm.register('url')}
+        />
+        {questionForm.formState.errors.url && (
+          <p className="mt-1 text-xs text-danger">{questionForm.formState.errors.url.message}</p>
+        )}
+      </div>
+      <div className="flex items-end gap-2">
+        <Button type="submit" disabled={mutations.addQuestion.isPending}>
+          {mutations.addQuestion.isPending ? 'Adding...' : 'Add'}
+        </Button>
+        <Button type="button" variant="ghost" onClick={closeAddForm}>
+          Cancel
+        </Button>
+      </div>
+      {addQuestionError && (
+        <p
+          role="alert"
+          className="sm:col-span-3 rounded-sm bg-danger-bg px-2.5 py-1.5 text-xs text-danger"
+        >
+          {addQuestionError}
+        </p>
+      )}
+    </form>
+  );
+
   const handleAddQuestion = async (values: AddQuestionValues) => {
-    if (!addingToTopic) return;
+    if (!addingAt || mutations.addQuestion.isPending) return;
+    setAddQuestionError(null);
+    const targetTopic = topics.find((t) => t.id === addingAt.topicId);
+    const existingQuestionIds = targetTopic ? targetTopic.questions.map((q) => q.questionId) : [];
     try {
       await mutations.addQuestion.mutateAsync({
-        topicId: addingToTopic,
+        topicId: addingAt.topicId,
         title: values.title,
         url: values.url,
         externalId: values.externalId ?? undefined,
+        insertAtIndex: addingAt.index,
+        existingQuestionIds,
       });
-      questionForm.reset();
-      setAddingToTopic(null);
+      closeAddForm();
       pushToast({ title: 'Question added', variant: 'success' });
     } catch (err) {
+      const msg = getUserErrorMessage(err);
+      setAddQuestionError(msg);
+      pushToast({ title: msg, variant: 'danger' });
+    }
+  };
+
+  const handleDropQuestion = async (topicId: string, currentIds: string[]) => {
+    if (!dragState || dragState.topicId !== topicId) return;
+    const { fromIndex, overIndex } = dragState;
+    setDragState(null);
+    const targetIndex = overIndex > fromIndex ? overIndex - 1 : overIndex;
+    if (targetIndex === fromIndex || targetIndex < 0 || targetIndex >= currentIds.length) {
+      return;
+    }
+    const nextIds = [...currentIds];
+    const [moved] = nextIds.splice(fromIndex, 1);
+    if (!moved) return;
+    nextIds.splice(targetIndex, 0, moved);
+
+    setOptimisticOrder((prev) => ({ ...prev, [topicId]: nextIds }));
+    try {
+      await mutations.reorderQuestions.mutateAsync({ topicId, questionIds: nextIds });
+      setLiveAnnouncement(`Reordered question to position ${targetIndex + 1}`);
+    } catch (err) {
       pushToast({ title: getUserErrorMessage(err), variant: 'danger' });
+    } finally {
+      setOptimisticOrder((prev) => {
+        const next = { ...prev };
+        delete next[topicId];
+        return next;
+      });
     }
   };
 
@@ -244,7 +347,13 @@ export function RoadmapDetailPage() {
             Boolean(q.progress?.firstSolvedAt),
           ).length;
           const topicPct = topicTotal > 0 ? Math.round((topicSolved / topicTotal) * 100) : 0;
-          const qIds = topic.questions.map((q) => q.questionId);
+          const orderOverride = optimisticOrder[topic.id];
+          const orderedQuestions = orderOverride
+            ? orderOverride
+                .map((qId) => topic.questions.find((q) => q.questionId === qId))
+                .filter((q): q is (typeof topic.questions)[number] => Boolean(q))
+            : topic.questions;
+          const qIds = orderedQuestions.map((q) => q.questionId);
           const isExpanded = Boolean(expandedTopics[topic.id]);
 
           const isCompleted = topicTotal > 0 && topicSolved === topicTotal;
@@ -348,8 +457,11 @@ export function RoadmapDetailPage() {
                         size="sm"
                         variant="secondary"
                         onClick={() => {
-                          setExpandedTopics((prev) => ({ ...prev, [topic.id]: true }));
-                          setAddingToTopic(addingToTopic === topic.id ? null : topic.id);
+                          if (addingAt?.topicId === topic.id) {
+                            closeAddForm();
+                          } else {
+                            openAddForm(topic.id, orderedQuestions.length);
+                          }
                         }}
                       >
                         <Plus className="h-3.5 w-3.5" strokeWidth={2} />
@@ -407,176 +519,257 @@ export function RoadmapDetailPage() {
                 >
                   <div className="overflow-hidden">
                     <div className="border-t border-border-light px-4 pb-4 pt-3 sm:px-5">
-                      {addingToTopic === topic.id && (
-                        <form
-                          onSubmit={questionForm.handleSubmit(handleAddQuestion)}
-                          className="mb-3 grid gap-3 rounded-md border border-border bg-bg p-3 sm:grid-cols-3"
-                        >
-                          <div>
-                            <Label htmlFor={`q-title-${topic.id}`}>Title</Label>
-                            <Input
-                              id={`q-title-${topic.id}`}
-                              placeholder="Two Sum"
-                              className="mt-1"
-                              {...questionForm.register('title')}
-                            />
-                            {questionForm.formState.errors.title && (
-                              <p className="mt-1 text-xs text-danger">
-                                {questionForm.formState.errors.title.message}
-                              </p>
-                            )}
-                          </div>
-                          <div>
-                            <Label htmlFor={`q-url-${topic.id}`}>LeetCode URL (optional)</Label>
-                            <Input
-                              id={`q-url-${topic.id}`}
-                              placeholder="https://leetcode.com/problems/two-sum/"
-                              className="mt-1"
-                              {...questionForm.register('url')}
-                            />
-                            {questionForm.formState.errors.url && (
-                              <p className="mt-1 text-xs text-danger">
-                                {questionForm.formState.errors.url.message}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex items-end gap-2">
-                            <Button type="submit" disabled={mutations.addQuestion.isPending}>
-                              Add
-                            </Button>
-                            <Button variant="ghost" onClick={() => setAddingToTopic(null)}>
-                              Cancel
+                      {orderedQuestions.length === 0 ? (
+                        addingAt?.topicId === topic.id && addingAt.index === 0 ? (
+                          renderInlineAddForm(topic.id, 0)
+                        ) : (
+                          <div className="flex items-center justify-between py-2 text-xs text-text-secondary">
+                            <span>No questions in this checkpoint yet.</span>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => openAddForm(topic.id, 0)}
+                            >
+                              <Plus className="h-3.5 w-3.5" /> Add question
                             </Button>
                           </div>
-                        </form>
-                      )}
-
-                      {topic.questions.length === 0 ? (
-                        <div className="flex items-center justify-between py-2 text-xs text-text-secondary">
-                          <span>No questions in this checkpoint yet.</span>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => setAddingToTopic(topic.id)}
-                          >
-                            <Plus className="h-3.5 w-3.5" /> Add question
-                          </Button>
-                        </div>
+                        )
                       ) : (
-                        <ul className="divide-y divide-border-light">
-                          {topic.questions.map((q, qIdx) => {
-                            const isSolved = Boolean(q.progress?.firstSolvedAt);
-                            return (
-                              <li
-                                key={q.membershipId}
-                                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                              >
-                                <div className="flex min-w-0 items-center gap-2.5">
-                                  {isSolved ? (
-                                    <CheckCircle2
-                                      className="h-4 w-4 shrink-0 text-success"
-                                      strokeWidth={2}
-                                      aria-label="Completed"
-                                    />
-                                  ) : (
-                                    <Circle
-                                      className="h-4 w-4 shrink-0 text-text-muted"
-                                      strokeWidth={1.8}
-                                      aria-label="Pending"
-                                    />
-                                  )}
-                                  <Link
-                                    to={`/app/questions/${q.questionId}`}
-                                    className="truncate text-sm font-medium text-heading hover:text-primary-dark hover:underline"
-                                  >
-                                    {q.externalId ? `${q.externalId}. ` : ''}
-                                    {q.title}
-                                  </Link>
-                                  {q.isPrivate && <Badge variant="warning">unverified</Badge>}
-                                  {q.canonicalUrl && (
-                                    <a
-                                      href={q.canonicalUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      aria-label={`Open ${q.title} on LeetCode`}
-                                      className="text-text-secondary transition-colors hover:text-primary-dark"
-                                    >
-                                      <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} />
-                                    </a>
-                                  )}
-                                </div>
+                        <div>
+                          {editMode && (
+                            <div className="group/slot py-0.5">
+                              {addingAt?.topicId === topic.id && addingAt.index === 0 ? (
+                                renderInlineAddForm(topic.id, 0)
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openAddForm(topic.id, 0)}
+                                  className="flex w-full items-center gap-2 py-1 text-xs font-medium text-primary-dark opacity-100 transition-opacity sm:opacity-35 sm:group-hover/slot:opacity-100 sm:focus-visible:opacity-100"
+                                >
+                                  <span className="h-px flex-1 bg-border-light transition-colors group-hover/slot:bg-primary-border" />
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 hover:border-primary-border hover:bg-primary-subtle">
+                                    <Plus className="h-3 w-3" /> Add question here
+                                  </span>
+                                  <span className="h-px flex-1 bg-border-light transition-colors group-hover/slot:bg-primary-border" />
+                                </button>
+                              )}
+                            </div>
+                          )}
 
-                                <div className="flex items-center gap-1.5">
-                                  <Button
-                                    size="sm"
-                                    variant={isSolved ? 'secondary' : 'primary'}
-                                    onClick={() =>
-                                      setAttemptTarget({
-                                        questionId: q.questionId,
-                                        progressId: q.progress?.id ?? null,
-                                        title: q.title,
-                                        canonicalUrl: q.canonicalUrl,
-                                        eventType: isSolved ? 'review' : 'initial_solve',
-                                        stateVersion: q.progress?.stateVersion ?? null,
-                                      })
+                          <ul className="divide-y divide-border-light">
+                            {orderedQuestions.map((q, qIdx) => {
+                              const isSolved = Boolean(q.progress?.firstSolvedAt);
+                              const isDragging =
+                                dragState?.topicId === topic.id && dragState.fromIndex === qIdx;
+                              const showDropBefore =
+                                dragState?.topicId === topic.id &&
+                                dragState.overIndex === qIdx &&
+                                dragState.fromIndex !== qIdx &&
+                                dragState.fromIndex !== qIdx - 1;
+                              const showDropAfter =
+                                qIdx === orderedQuestions.length - 1 &&
+                                dragState?.topicId === topic.id &&
+                                dragState.overIndex === orderedQuestions.length &&
+                                dragState.fromIndex !== qIdx;
+                              const slotIdx = qIdx + 1;
+                              const isAddingAfter =
+                                addingAt?.topicId === topic.id && addingAt.index === slotIdx;
+
+                              return (
+                                <li
+                                  key={q.membershipId}
+                                  onDragOver={(e) => {
+                                    if (!dragState || dragState.topicId !== topic.id) return;
+                                    e.preventDefault();
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    const isBefore = e.clientY < rect.top + rect.height / 2;
+                                    const nextOver = isBefore ? qIdx : qIdx + 1;
+                                    if (dragState.overIndex !== nextOver) {
+                                      setDragState((prev) =>
+                                        prev ? { ...prev, overIndex: nextOver } : prev,
+                                      );
                                     }
+                                  }}
+                                  onDrop={(e) => {
+                                    e.preventDefault();
+                                    void handleDropQuestion(topic.id, qIds);
+                                  }}
+                                  className="relative"
+                                >
+                                  {showDropBefore && (
+                                    <div
+                                      aria-hidden="true"
+                                      className="h-0.5 w-full rounded-full bg-primary"
+                                    />
+                                  )}
+                                  <div
+                                    className={cn(
+                                      'flex flex-wrap items-center justify-between gap-2 py-2.5 transition-opacity',
+                                      isDragging && 'opacity-45',
+                                    )}
                                   >
-                                    {isSolved ? 'Review' : 'Record attempt'}
-                                  </Button>
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                      {editMode && (
+                                        <button
+                                          type="button"
+                                          draggable={!mutations.reorderQuestions.isPending}
+                                          onDragStart={(e) => {
+                                            e.dataTransfer.effectAllowed = 'move';
+                                            e.dataTransfer.setData('text/plain', q.questionId);
+                                            setDragState({
+                                              topicId: topic.id,
+                                              fromIndex: qIdx,
+                                              overIndex: qIdx,
+                                            });
+                                          }}
+                                          onDragEnd={() => setDragState(null)}
+                                          aria-label={`Drag to reorder ${q.title}`}
+                                          className="cursor-grab touch-none rounded p-1 text-text-muted hover:bg-surface-muted hover:text-text active:cursor-grabbing"
+                                        >
+                                          <GripVertical className="h-4 w-4" strokeWidth={1.8} />
+                                        </button>
+                                      )}
+                                      {isSolved ? (
+                                        <CheckCircle2
+                                          className="h-4 w-4 shrink-0 text-success"
+                                          strokeWidth={2}
+                                          aria-label="Completed"
+                                        />
+                                      ) : (
+                                        <Circle
+                                          className="h-4 w-4 shrink-0 text-text-muted"
+                                          strokeWidth={1.8}
+                                          aria-label="Pending"
+                                        />
+                                      )}
+                                      <Link
+                                        to={`/app/questions/${q.questionId}`}
+                                        className="truncate text-sm font-medium text-heading hover:text-primary-dark hover:underline"
+                                      >
+                                        {q.externalId ? `${q.externalId}. ` : ''}
+                                        {q.title}
+                                      </Link>
+                                      {q.isPrivate && <Badge variant="warning">unverified</Badge>}
+                                      {q.canonicalUrl && (
+                                        <a
+                                          href={q.canonicalUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          aria-label={`Open ${q.title} on LeetCode`}
+                                          className="text-text-secondary transition-colors hover:text-primary-dark"
+                                        >
+                                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} />
+                                        </a>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5">
+                                      <Button
+                                        size="sm"
+                                        variant={isSolved ? 'secondary' : 'primary'}
+                                        onClick={() =>
+                                          setAttemptTarget({
+                                            questionId: q.questionId,
+                                            progressId: q.progress?.id ?? null,
+                                            title: q.title,
+                                            canonicalUrl: q.canonicalUrl,
+                                            eventType: isSolved ? 'review' : 'initial_solve',
+                                            stateVersion: q.progress?.stateVersion ?? null,
+                                          })
+                                        }
+                                      >
+                                        {isSolved ? 'Review' : 'Record attempt'}
+                                      </Button>
+
+                                      {editMode && (
+                                        <DropdownMenu.Root>
+                                          <DropdownMenu.Trigger asChild>
+                                            <Button
+                                              size="sm"
+                                              variant="ghost"
+                                              aria-label={`More actions for ${q.title}`}
+                                            >
+                                              <MoreHorizontal
+                                                className="h-4 w-4"
+                                                strokeWidth={1.8}
+                                              />
+                                            </Button>
+                                          </DropdownMenu.Trigger>
+                                          <DropdownMenu.Portal>
+                                            <DropdownMenu.Content
+                                              align="end"
+                                              className="z-50 min-w-[150px] rounded-md border border-border bg-surface-elevated p-1 shadow-hover"
+                                            >
+                                              <DropdownMenu.Item
+                                                disabled={
+                                                  qIdx === 0 || mutations.reorderQuestions.isPending
+                                                }
+                                                onSelect={() =>
+                                                  moveQuestion(topic.id, qIds, qIdx, -1)
+                                                }
+                                                className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
+                                              >
+                                                <ArrowUp className="h-3.5 w-3.5" /> Move up
+                                              </DropdownMenu.Item>
+                                              <DropdownMenu.Item
+                                                disabled={
+                                                  qIdx === orderedQuestions.length - 1 ||
+                                                  mutations.reorderQuestions.isPending
+                                                }
+                                                onSelect={() =>
+                                                  moveQuestion(topic.id, qIds, qIdx, 1)
+                                                }
+                                                className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
+                                              >
+                                                <ArrowDown className="h-3.5 w-3.5" /> Move down
+                                              </DropdownMenu.Item>
+                                              <DropdownMenu.Separator className="my-1 h-px bg-divider" />
+                                              <DropdownMenu.Item
+                                                onSelect={() =>
+                                                  mutations.removeQuestion.mutate(q.membershipId)
+                                                }
+                                                className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-danger outline-none hover:bg-danger-bg"
+                                              >
+                                                <Trash2 className="h-3.5 w-3.5" /> Remove
+                                              </DropdownMenu.Item>
+                                            </DropdownMenu.Content>
+                                          </DropdownMenu.Portal>
+                                        </DropdownMenu.Root>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {showDropAfter && (
+                                    <div
+                                      aria-hidden="true"
+                                      className="h-0.5 w-full rounded-full bg-primary"
+                                    />
+                                  )}
 
                                   {editMode && (
-                                    <DropdownMenu.Root>
-                                      <DropdownMenu.Trigger asChild>
-                                        <Button
-                                          size="sm"
-                                          variant="ghost"
-                                          aria-label={`More actions for ${q.title}`}
+                                    <div className="group/slot py-0.5">
+                                      {isAddingAfter ? (
+                                        renderInlineAddForm(topic.id, slotIdx)
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => openAddForm(topic.id, slotIdx)}
+                                          className="flex w-full items-center gap-2 py-1 text-xs font-medium text-primary-dark opacity-100 transition-opacity sm:opacity-35 sm:group-hover/slot:opacity-100 sm:focus-visible:opacity-100"
                                         >
-                                          <MoreHorizontal className="h-4 w-4" strokeWidth={1.8} />
-                                        </Button>
-                                      </DropdownMenu.Trigger>
-                                      <DropdownMenu.Portal>
-                                        <DropdownMenu.Content
-                                          align="end"
-                                          className="z-50 min-w-[150px] rounded-md border border-border bg-surface-elevated p-1 shadow-hover"
-                                        >
-                                          <DropdownMenu.Item
-                                            disabled={
-                                              qIdx === 0 || mutations.reorderQuestions.isPending
-                                            }
-                                            onSelect={() => moveQuestion(topic.id, qIds, qIdx, -1)}
-                                            className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
-                                          >
-                                            <ArrowUp className="h-3.5 w-3.5" /> Move up
-                                          </DropdownMenu.Item>
-                                          <DropdownMenu.Item
-                                            disabled={
-                                              qIdx === topic.questions.length - 1 ||
-                                              mutations.reorderQuestions.isPending
-                                            }
-                                            onSelect={() => moveQuestion(topic.id, qIds, qIdx, 1)}
-                                            className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
-                                          >
-                                            <ArrowDown className="h-3.5 w-3.5" /> Move down
-                                          </DropdownMenu.Item>
-                                          <DropdownMenu.Separator className="my-1 h-px bg-divider" />
-                                          <DropdownMenu.Item
-                                            onSelect={() =>
-                                              mutations.removeQuestion.mutate(q.membershipId)
-                                            }
-                                            className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-danger outline-none hover:bg-danger-bg"
-                                          >
-                                            <Trash2 className="h-3.5 w-3.5" /> Remove
-                                          </DropdownMenu.Item>
-                                        </DropdownMenu.Content>
-                                      </DropdownMenu.Portal>
-                                    </DropdownMenu.Root>
+                                          <span className="h-px flex-1 bg-border-light transition-colors group-hover/slot:bg-primary-border" />
+                                          <span className="inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 hover:border-primary-border hover:bg-primary-subtle">
+                                            <Plus className="h-3 w-3" /> Add question here
+                                          </span>
+                                          <span className="h-px flex-1 bg-border-light transition-colors group-hover/slot:bg-primary-border" />
+                                        </button>
+                                      )}
+                                    </div>
                                   )}
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
                       )}
                     </div>
                   </div>

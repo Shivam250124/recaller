@@ -121,8 +121,14 @@ export function useTopicMutations(roadmapId: string) {
       onSuccess: invalidate,
     }),
     addQuestion: useMutation({
-      mutationFn: (params: { topicId: string; title: string; url?: string; externalId?: string }) =>
-        addQuestionToRoadmapRpc({ roadmapId, ...params }),
+      mutationFn: (params: {
+        topicId: string;
+        title: string;
+        url?: string;
+        externalId?: string;
+        insertAtIndex?: number;
+        existingQuestionIds?: string[];
+      }) => addQuestionToRoadmapRpc({ roadmapId, ...params }),
       onSuccess: invalidate,
     }),
     removeQuestion: useMutation({
