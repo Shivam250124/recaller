@@ -15,9 +15,12 @@ export interface TopicQuestionItem {
   position: number;
   questionId: string;
   title: string;
+  baseTitle: string;
   slug: string | null;
   externalId: string | null;
   canonicalUrl: string | null;
+  baseUrl: string | null;
+  tags: string[];
   metadataSource: string;
   isPrivate: boolean;
   progress: {
@@ -103,7 +106,7 @@ export async function fetchRoadmapDetail(
   const { data: memberships, error: mErr } = await supabase
     .from('roadmap_questions')
     .select(
-      'id, topic_id, question_id, position, questions(id, title, slug, external_id, canonical_url, metadata_source, created_by)',
+      'id, topic_id, question_id, position, custom_title, custom_url, tags, questions(id, title, slug, external_id, canonical_url, metadata_source, created_by)',
     )
     .eq('roadmap_id', roadmapId)
     .order('position', { ascending: true });
@@ -153,10 +156,14 @@ export async function fetchRoadmapDetail(
           membershipId: m.id,
           position: m.position,
           questionId: q.id,
-          title: q.title,
+          title: m.custom_title ?? q.title,
+          baseTitle: q.title,
           slug: q.slug,
           externalId: q.external_id,
-          canonicalUrl: q.canonical_url,
+          canonicalUrl:
+            m.custom_url !== null ? (m.custom_url === '' ? null : m.custom_url) : q.canonical_url,
+          baseUrl: q.canonical_url,
+          tags: m.tags ?? [],
           metadataSource: q.metadata_source,
           isPrivate: q.created_by !== null,
           progress: progressMap.get(q.id) ?? null,
@@ -288,6 +295,30 @@ export async function addQuestionToRoadmapRpc(params: {
   }
 
   return data;
+}
+
+export async function updateRoadmapQuestion(
+  membershipId: string,
+  patch: {
+    customTitle?: string | null;
+    customUrl?: string | null;
+    tags?: string[];
+  },
+): Promise<void> {
+  const payload: Database['public']['Tables']['roadmap_questions']['Update'] = {};
+  if (patch.customTitle !== undefined) {
+    payload.custom_title = patch.customTitle;
+  }
+  if (patch.customUrl !== undefined) {
+    payload.custom_url = patch.customUrl;
+  }
+  if (patch.tags !== undefined) {
+    payload.tags = patch.tags;
+  }
+  if (Object.keys(payload).length === 0) return;
+
+  const { error } = await supabase.from('roadmap_questions').update(payload).eq('id', membershipId);
+  if (error) throw error;
 }
 
 export async function removeQuestionFromRoadmap(membershipId: string): Promise<void> {

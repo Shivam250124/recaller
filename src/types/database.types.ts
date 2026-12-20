@@ -150,6 +150,9 @@ export interface Database {
           topic_id: string;
           question_id: string;
           position: number;
+          custom_title: string | null;
+          custom_url: string | null;
+          tags: string[];
           created_at: string;
         };
         Insert: {
@@ -158,11 +161,17 @@ export interface Database {
           topic_id: string;
           question_id: string;
           position: number;
+          custom_title?: string | null;
+          custom_url?: string | null;
+          tags?: string[];
           created_at?: string;
         };
         Update: {
           topic_id?: string;
           position?: number;
+          custom_title?: string | null;
+          custom_url?: string | null;
+          tags?: string[];
         };
         Relationships: [];
       };

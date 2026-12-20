@@ -14,7 +14,9 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Tag,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -30,16 +32,18 @@ import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { useToast } from '@/components/feedback/ToastProvider';
 import { getUserErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
+import { normalizeLeetCodeUrl } from '@/lib/validation';
 import {
   RecordAttemptDialog,
   type RecordAttemptTarget,
 } from '@/features/reviews/RecordAttemptDialog';
 import { useUserSettings } from '@/features/settings/hooks';
 import { useRoadmapDetail, useTopicMutations } from './hooks';
-import { addQuestionFormSchema, topicFormSchema } from './schemas';
+import { addQuestionFormSchema, editQuestionFormSchema, topicFormSchema } from './schemas';
 
 type TopicFormValues = z.infer<typeof topicFormSchema>;
 type AddQuestionValues = z.infer<typeof addQuestionFormSchema>;
+type EditQuestionValues = z.infer<typeof editQuestionFormSchema>;
 
 export function RoadmapDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -58,6 +62,13 @@ export function RoadmapDetailPage() {
     overIndex: number;
   } | null>(null);
   const [optimisticOrder, setOptimisticOrder] = React.useState<Record<string, string[]>>({});
+  const [editingTopicId, setEditingTopicId] = React.useState<string | null>(null);
+  const [editingTopicName, setEditingTopicName] = React.useState('');
+  const [editTopicError, setEditTopicError] = React.useState<string | null>(null);
+  const [editingQuestionId, setEditingQuestionId] = React.useState<string | null>(null);
+  const [editTags, setEditTags] = React.useState<string[]>([]);
+  const [tagInput, setTagInput] = React.useState('');
+  const [editQuestionError, setEditQuestionError] = React.useState<string | null>(null);
   const [attemptTarget, setAttemptTarget] = React.useState<RecordAttemptTarget | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = React.useState('');
 
@@ -71,6 +82,11 @@ export function RoadmapDetailPage() {
   const questionForm = useForm<AddQuestionValues>({
     resolver: zodResolver(addQuestionFormSchema),
     defaultValues: { title: '', url: '', externalId: '' },
+  });
+
+  const editQuestionForm = useForm<EditQuestionValues>({
+    resolver: zodResolver(editQuestionFormSchema),
+    defaultValues: { title: '', url: '' },
   });
 
   if (isLoading) {
@@ -88,6 +104,136 @@ export function RoadmapDetailPage() {
     0,
   );
   const pct = totalQ > 0 ? Math.round((solvedQ / totalQ) * 100) : 0;
+
+  const allExistingTags = Array.from(
+    new Set(topics.flatMap((t) => t.questions.flatMap((q) => q.tags))),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const openEditTopic = (topicId: string, currentName: string) => {
+    setEditingTopicId(topicId);
+    setEditingTopicName(currentName);
+    setEditTopicError(null);
+  };
+
+  const closeEditTopic = () => {
+    setEditingTopicId(null);
+    setEditingTopicName('');
+    setEditTopicError(null);
+  };
+
+  const handleSaveTopicEdit = async (topicId: string, currentName: string) => {
+    if (mutations.rename.isPending) return;
+    const parsed = topicFormSchema.safeParse({ name: editingTopicName });
+    if (!parsed.success) {
+      setEditTopicError(parsed.error.issues[0]?.message ?? 'Invalid checkpoint name');
+      return;
+    }
+    const trimmed = parsed.data.name;
+    if (trimmed === currentName) {
+      closeEditTopic();
+      return;
+    }
+    setEditTopicError(null);
+    try {
+      await mutations.rename.mutateAsync({ topicId, name: trimmed });
+      closeEditTopic();
+      pushToast({ title: 'Checkpoint renamed', variant: 'success' });
+    } catch (err) {
+      const msg = getUserErrorMessage(err);
+      setEditTopicError(msg);
+      pushToast({ title: msg, variant: 'danger' });
+    }
+  };
+
+  const addTagToEdit = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 32) return;
+    if (editTags.length >= 20) {
+      setEditQuestionError('Maximum of 20 tags per question.');
+      return;
+    }
+    const exists = editTags.some((t) => t.toLowerCase() === trimmed.toLowerCase());
+    if (!exists) {
+      setEditTags((prev) => [...prev, trimmed]);
+    }
+    setTagInput('');
+  };
+
+  const removeTagFromEdit = (tag: string) => {
+    setEditTags((prev) => prev.filter((t) => t !== tag));
+  };
+
+  const openEditQuestion = (q: (typeof topics)[number]['questions'][number]) => {
+    setEditingQuestionId(q.membershipId);
+    editQuestionForm.reset({
+      title: q.title,
+      url: q.canonicalUrl ?? '',
+    });
+    setEditTags(q.tags);
+    setTagInput('');
+    setEditQuestionError(null);
+  };
+
+  const closeEditQuestion = () => {
+    setEditingQuestionId(null);
+    setEditTags([]);
+    setTagInput('');
+    setEditQuestionError(null);
+    editQuestionForm.reset({ title: '', url: '' });
+  };
+
+  const handleSaveQuestionEdit = async (
+    q: (typeof topics)[number]['questions'][number],
+    values: EditQuestionValues,
+  ) => {
+    if (mutations.updateQuestion.isPending) return;
+    setEditQuestionError(null);
+
+    const trimmedTitle = values.title.trim();
+    const rawUrl = (values.url ?? '').trim();
+    const normalizedUrl = rawUrl ? (normalizeLeetCodeUrl(rawUrl)?.canonicalUrl ?? '') : '';
+
+    const patch: { customTitle?: string | null; customUrl?: string | null; tags?: string[] } = {};
+
+    if (trimmedTitle !== q.title) {
+      patch.customTitle = trimmedTitle === q.baseTitle ? null : trimmedTitle;
+    }
+
+    const currentUrl = q.canonicalUrl ?? '';
+    if (normalizedUrl !== currentUrl) {
+      if (normalizedUrl === (q.baseUrl ?? '')) {
+        patch.customUrl = null;
+      } else if (normalizedUrl === '') {
+        patch.customUrl = '';
+      } else {
+        patch.customUrl = normalizedUrl;
+      }
+    }
+
+    const tagsChanged =
+      editTags.length !== q.tags.length || editTags.some((t, i) => t !== q.tags[i]);
+    if (tagsChanged) {
+      patch.tags = editTags;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      closeEditQuestion();
+      return;
+    }
+
+    try {
+      await mutations.updateQuestion.mutateAsync({
+        membershipId: q.membershipId,
+        patch,
+      });
+      closeEditQuestion();
+      pushToast({ title: 'Question updated', variant: 'success' });
+    } catch (err) {
+      const msg = getUserErrorMessage(err);
+      setEditQuestionError(msg);
+      pushToast({ title: msg, variant: 'danger' });
+    }
+  };
 
   // Determine checkpoint statuses: completed, current, next, upcoming
   const firstIncompleteIdx = topics.findIndex((t) => {
@@ -411,45 +557,73 @@ export function RoadmapDetailPage() {
                 )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    onClick={() => toggleTopic(topic.id)}
-                    className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate text-[15px] font-semibold text-heading">
-                          {String(tIdx + 1).padStart(2, '0')}. {topic.name}
-                        </h3>
-                        {isCompleted && <Badge variant="success">Completed</Badge>}
-                        {isCurrent && <Badge variant="primary">Current</Badge>}
-                        {isNext && <Badge variant="warning">Next</Badge>}
+                  {editingTopicId === topic.id ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSaveTopicEdit(topic.id, topic.name);
+                      }}
+                      className="flex flex-1 flex-wrap items-center gap-2"
+                    >
+                      <Input
+                        aria-label="Checkpoint title"
+                        value={editingTopicName}
+                        onChange={(e) => setEditingTopicName(e.target.value)}
+                        className="min-w-[200px] flex-1"
+                      />
+                      <Button type="submit" size="sm" disabled={mutations.rename.isPending}>
+                        {mutations.rename.isPending ? 'Saving...' : 'Save'}
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={closeEditTopic}>
+                        Cancel
+                      </Button>
+                      {editTopicError && (
+                        <p role="alert" className="w-full text-xs text-danger">
+                          {editTopicError}
+                        </p>
+                      )}
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleTopic(topic.id)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="truncate text-[15px] font-semibold text-heading">
+                            {String(tIdx + 1).padStart(2, '0')}. {topic.name}
+                          </h3>
+                          {isCompleted && <Badge variant="success">Completed</Badge>}
+                          {isCurrent && <Badge variant="primary">Current</Badge>}
+                          {isNext && <Badge variant="warning">Next</Badge>}
+                        </div>
+                        <p className="mt-1 text-xs text-text-secondary">
+                          {topicSolved} / {topicTotal} completed · {topicPct}%
+                        </p>
                       </div>
-                      <p className="mt-1 text-xs text-text-secondary">
-                        {topicSolved} / {topicTotal} completed · {topicPct}%
-                      </p>
-                    </div>
 
-                    <div className="flex items-center gap-3">
-                      <div className="hidden w-24 sm:block">
-                        <ProgressBar
-                          value={topicSolved}
-                          max={topicTotal}
-                          tone={isCompleted ? 'success' : 'primary'}
-                          label={`${topic.name} progress`}
-                          className="h-1.5"
+                      <div className="flex items-center gap-3">
+                        <div className="hidden w-24 sm:block">
+                          <ProgressBar
+                            value={topicSolved}
+                            max={topicTotal}
+                            tone={isCompleted ? 'success' : 'primary'}
+                            label={`${topic.name} progress`}
+                            className="h-1.5"
+                          />
+                        </div>
+                        <ChevronDown
+                          className={cn(
+                            'h-4 w-4 shrink-0 text-text-secondary transition-transform duration-200',
+                            isExpanded && 'rotate-180',
+                          )}
+                          strokeWidth={1.8}
                         />
                       </div>
-                      <ChevronDown
-                        className={cn(
-                          'h-4 w-4 shrink-0 text-text-secondary transition-transform duration-200',
-                          isExpanded && 'rotate-180',
-                        )}
-                        strokeWidth={1.8}
-                      />
-                    </div>
-                  </button>
+                    </button>
+                  )}
 
                   {editMode && (
                     <div className="flex items-center gap-1">
@@ -482,6 +656,12 @@ export function RoadmapDetailPage() {
                             align="end"
                             className="z-50 min-w-[165px] rounded-md border border-border bg-surface-elevated p-1 shadow-hover"
                           >
+                            <DropdownMenu.Item
+                              onSelect={() => openEditTopic(topic.id, topic.name)}
+                              className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted"
+                            >
+                              <Pencil className="h-3.5 w-3.5" /> Edit checkpoint
+                            </DropdownMenu.Item>
                             <DropdownMenu.Item
                               disabled={tIdx === 0 || mutations.reorder.isPending}
                               onSelect={() => moveTopic(tIdx, -1)}
@@ -642,25 +822,47 @@ export function RoadmapDetailPage() {
                                           aria-label="Pending"
                                         />
                                       )}
-                                      <Link
-                                        to={`/app/questions/${q.questionId}`}
-                                        className="truncate text-sm font-medium text-heading hover:text-primary-dark hover:underline"
-                                      >
-                                        {q.externalId ? `${q.externalId}. ` : ''}
-                                        {q.title}
-                                      </Link>
-                                      {q.isPrivate && <Badge variant="warning">unverified</Badge>}
-                                      {q.canonicalUrl && (
-                                        <a
-                                          href={q.canonicalUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          aria-label={`Open ${q.title} on LeetCode`}
-                                          className="text-text-secondary transition-colors hover:text-primary-dark"
-                                        >
-                                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} />
-                                        </a>
-                                      )}
+                                      <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <Link
+                                            to={`/app/questions/${q.questionId}`}
+                                            className="truncate text-sm font-medium text-heading hover:text-primary-dark hover:underline"
+                                          >
+                                            {q.externalId ? `${q.externalId}. ` : ''}
+                                            {q.title}
+                                          </Link>
+                                          {q.isPrivate && (
+                                            <Badge variant="warning">unverified</Badge>
+                                          )}
+                                          {q.canonicalUrl && (
+                                            <a
+                                              href={q.canonicalUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              aria-label={`Open ${q.title} on LeetCode`}
+                                              className="text-text-secondary transition-colors hover:text-primary-dark"
+                                            >
+                                              <ExternalLink
+                                                className="h-3.5 w-3.5"
+                                                strokeWidth={1.8}
+                                              />
+                                            </a>
+                                          )}
+                                        </div>
+                                        {q.tags.length > 0 && (
+                                          <div className="mt-1 flex flex-wrap gap-1">
+                                            {q.tags.map((tag) => (
+                                              <span
+                                                key={tag}
+                                                className="inline-flex items-center gap-1 rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+                                              >
+                                                <Tag className="h-2.5 w-2.5" />
+                                                {tag}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
                                     </div>
 
                                     <div className="flex items-center gap-1.5">
@@ -701,6 +903,12 @@ export function RoadmapDetailPage() {
                                               className="z-50 min-w-[150px] rounded-md border border-border bg-surface-elevated p-1 shadow-hover"
                                             >
                                               <DropdownMenu.Item
+                                                onSelect={() => openEditQuestion(q)}
+                                                className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted"
+                                              >
+                                                <Pencil className="h-3.5 w-3.5" /> Edit
+                                              </DropdownMenu.Item>
+                                              <DropdownMenu.Item
                                                 disabled={
                                                   qIdx === 0 || mutations.reorderQuestions.isPending
                                                 }
@@ -738,6 +946,154 @@ export function RoadmapDetailPage() {
                                       )}
                                     </div>
                                   </div>
+
+                                  {editingQuestionId === q.membershipId && (
+                                    <form
+                                      onSubmit={editQuestionForm.handleSubmit((values) =>
+                                        handleSaveQuestionEdit(q, values),
+                                      )}
+                                      className="my-2 space-y-3 rounded-md border border-primary-border bg-bg p-3"
+                                    >
+                                      <div className="grid gap-3 sm:grid-cols-2">
+                                        <div>
+                                          <Label htmlFor={`edit-q-title-${q.membershipId}`}>
+                                            Question Title
+                                          </Label>
+                                          <Input
+                                            id={`edit-q-title-${q.membershipId}`}
+                                            className="mt-1"
+                                            {...editQuestionForm.register('title')}
+                                          />
+                                          {editQuestionForm.formState.errors.title && (
+                                            <p className="mt-1 text-xs text-danger">
+                                              {editQuestionForm.formState.errors.title.message}
+                                            </p>
+                                          )}
+                                        </div>
+                                        <div>
+                                          <Label htmlFor={`edit-q-url-${q.membershipId}`}>
+                                            LeetCode URL (optional)
+                                          </Label>
+                                          <Input
+                                            id={`edit-q-url-${q.membershipId}`}
+                                            placeholder="https://leetcode.com/problems/two-sum/"
+                                            className="mt-1"
+                                            {...editQuestionForm.register('url')}
+                                          />
+                                          {editQuestionForm.formState.errors.url && (
+                                            <p className="mt-1 text-xs text-danger">
+                                              {editQuestionForm.formState.errors.url.message}
+                                            </p>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      <div>
+                                        <Label htmlFor={`edit-q-tag-${q.membershipId}`}>Tags</Label>
+                                        {editTags.length > 0 && (
+                                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                            {editTags.map((tag) => (
+                                              <span
+                                                key={tag}
+                                                className="inline-flex items-center gap-1 rounded-full border border-primary-border bg-primary-subtle px-2.5 py-0.5 text-xs font-medium text-primary-dark"
+                                              >
+                                                <span>{tag}</span>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => removeTagFromEdit(tag)}
+                                                  aria-label={`Remove tag ${tag}`}
+                                                  className="rounded-full p-0.5 hover:bg-primary-light"
+                                                >
+                                                  <X className="h-3 w-3" />
+                                                </button>
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                                          <Input
+                                            id={`edit-q-tag-${q.membershipId}`}
+                                            value={tagInput}
+                                            onChange={(e) => setTagInput(e.target.value)}
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                addTagToEdit(tagInput);
+                                              }
+                                            }}
+                                            placeholder="Add tag (e.g. Array, Medium)"
+                                            className="min-w-[180px] flex-1"
+                                          />
+                                          <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="secondary"
+                                            onClick={() => addTagToEdit(tagInput)}
+                                          >
+                                            <Plus className="h-3.5 w-3.5" /> Add tag
+                                          </Button>
+                                        </div>
+                                        {allExistingTags.some(
+                                          (t) =>
+                                            !editTags.some(
+                                              (et) => et.toLowerCase() === t.toLowerCase(),
+                                            ),
+                                        ) && (
+                                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                            <span className="text-[11px] text-text-secondary">
+                                              Existing:
+                                            </span>
+                                            {allExistingTags
+                                              .filter(
+                                                (t) =>
+                                                  !editTags.some(
+                                                    (et) => et.toLowerCase() === t.toLowerCase(),
+                                                  ),
+                                              )
+                                              .map((tag) => (
+                                                <button
+                                                  key={tag}
+                                                  type="button"
+                                                  onClick={() => addTagToEdit(tag)}
+                                                  className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] text-text-secondary hover:border-primary-border hover:bg-primary-subtle hover:text-primary-dark"
+                                                >
+                                                  <Plus className="h-2.5 w-2.5" /> {tag}
+                                                </button>
+                                              ))}
+                                          </div>
+                                        )}
+                                      </div>
+
+                                      {editQuestionError && (
+                                        <p
+                                          role="alert"
+                                          className="rounded-sm bg-danger-bg px-2.5 py-1.5 text-xs text-danger"
+                                        >
+                                          {editQuestionError}
+                                        </p>
+                                      )}
+
+                                      <div className="flex items-center gap-2">
+                                        <Button
+                                          type="submit"
+                                          size="sm"
+                                          disabled={mutations.updateQuestion.isPending}
+                                        >
+                                          {mutations.updateQuestion.isPending
+                                            ? 'Saving...'
+                                            : 'Save'}
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={closeEditQuestion}
+                                        >
+                                          Cancel
+                                        </Button>
+                                      </div>
+                                    </form>
+                                  )}
 
                                   {showDropAfter && (
                                     <div

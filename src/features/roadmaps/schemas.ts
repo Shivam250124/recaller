@@ -22,3 +22,8 @@ export const addQuestionFormSchema = z.object({
   url: leetcodeUrlSchema.optional().default(''),
   externalId: externalIdSchema.optional().default(''),
 });
+
+export const editQuestionFormSchema = z.object({
+  title: questionTitleSchema,
+  url: leetcodeUrlSchema.optional().default(''),
+});

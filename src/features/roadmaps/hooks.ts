@@ -14,6 +14,7 @@ import {
   reorderTopicsRpc,
   saveImportedRoadmapRpc,
   updateRoadmapMeta,
+  updateRoadmapQuestion,
 } from './api';
 import type { ParsedTopic } from '@/features/importer/classify';
 
@@ -133,6 +134,16 @@ export function useTopicMutations(roadmapId: string) {
     }),
     removeQuestion: useMutation({
       mutationFn: (membershipId: string) => removeQuestionFromRoadmap(membershipId),
+      onSuccess: invalidate,
+    }),
+    updateQuestion: useMutation({
+      mutationFn: ({
+        membershipId,
+        patch,
+      }: {
+        membershipId: string;
+        patch: { customTitle?: string | null; customUrl?: string | null; tags?: string[] };
+      }) => updateRoadmapQuestion(membershipId, patch),
       onSuccess: invalidate,
     }),
     reorderQuestions: useMutation({
