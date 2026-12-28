@@ -32,7 +32,11 @@ import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { useToast } from '@/components/feedback/ToastProvider';
 import { getUserErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
-import { normalizeLeetCodeUrl } from '@/lib/validation';
+import {
+  detectQuestionPlatform,
+  normalizeQuestionUrl,
+  stripLeadingQuestionNumber,
+} from '@/lib/validation';
 import {
   RecordAttemptDialog,
   type RecordAttemptTarget,
@@ -191,7 +195,7 @@ export function RoadmapDetailPage() {
 
     const trimmedTitle = values.title.trim();
     const rawUrl = (values.url ?? '').trim();
-    const normalizedUrl = rawUrl ? (normalizeLeetCodeUrl(rawUrl)?.canonicalUrl ?? '') : '';
+    const normalizedUrl = rawUrl ? (normalizeQuestionUrl(rawUrl)?.canonicalUrl ?? '') : '';
 
     const patch: { customTitle?: string | null; customUrl?: string | null; tags?: string[] } = {};
 
@@ -310,10 +314,10 @@ export function RoadmapDetailPage() {
         )}
       </div>
       <div>
-        <Label htmlFor={`q-url-${topicId}-${slotIndex}`}>LeetCode URL (optional)</Label>
+        <Label htmlFor={`q-url-${topicId}-${slotIndex}`}>Question URL (optional)</Label>
         <Input
           id={`q-url-${topicId}-${slotIndex}`}
-          placeholder="https://leetcode.com/problems/two-sum/"
+          placeholder="Paste a LeetCode or GeeksforGeeks URL"
           className="mt-1"
           {...questionForm.register('url')}
         />
@@ -344,7 +348,9 @@ export function RoadmapDetailPage() {
     if (!addingAt || mutations.addQuestion.isPending) return;
     setAddQuestionError(null);
     const targetTopic = topics.find((t) => t.id === addingAt.topicId);
-    const existingQuestionIds = targetTopic ? targetTopic.questions.map((q) => q.questionId) : [];
+    const existingMembershipIds = targetTopic
+      ? targetTopic.questions.map((q) => q.membershipId)
+      : [];
     try {
       await mutations.addQuestion.mutateAsync({
         topicId: addingAt.topicId,
@@ -352,7 +358,7 @@ export function RoadmapDetailPage() {
         url: values.url,
         externalId: values.externalId ?? undefined,
         insertAtIndex: addingAt.index,
-        existingQuestionIds,
+        existingMembershipIds,
       });
       closeAddForm();
       pushToast({ title: 'Question added', variant: 'success' });
@@ -378,7 +384,7 @@ export function RoadmapDetailPage() {
 
     setOptimisticOrder((prev) => ({ ...prev, [topicId]: nextIds }));
     try {
-      await mutations.reorderQuestions.mutateAsync({ topicId, questionIds: nextIds });
+      await mutations.reorderQuestions.mutateAsync({ topicId, membershipIds: nextIds });
       setLiveAnnouncement(`Reordered question to position ${targetIndex + 1}`);
     } catch (err) {
       pushToast({ title: getUserErrorMessage(err), variant: 'danger' });
@@ -391,15 +397,15 @@ export function RoadmapDetailPage() {
     }
   };
 
-  const moveQuestion = async (topicId: string, qIds: string[], index: number, delta: -1 | 1) => {
+  const moveQuestion = async (topicId: string, mIds: string[], index: number, delta: -1 | 1) => {
     const nextIdx = index + delta;
-    if (nextIdx < 0 || nextIdx >= qIds.length) return;
-    const next = [...qIds];
+    if (nextIdx < 0 || nextIdx >= mIds.length) return;
+    const next = [...mIds];
     const curr = next[index]!;
     next[index] = next[nextIdx]!;
     next[nextIdx] = curr;
     try {
-      await mutations.reorderQuestions.mutateAsync({ topicId, questionIds: next });
+      await mutations.reorderQuestions.mutateAsync({ topicId, membershipIds: next });
       setLiveAnnouncement(`Reordered question to position ${nextIdx + 1}`);
     } catch (err) {
       pushToast({ title: getUserErrorMessage(err), variant: 'danger' });
@@ -488,6 +494,8 @@ export function RoadmapDetailPage() {
       {/* B. Vertical Checkpoint Timeline */}
       <div className="relative space-y-4">
         {topics.map((topic, tIdx) => {
+          const topicStartNumber =
+            topics.slice(0, tIdx).reduce((sum, prev) => sum + prev.questions.length, 0) + 1;
           const topicTotal = topic.questions.length;
           const topicSolved = topic.questions.filter((q) =>
             Boolean(q.progress?.firstSolvedAt),
@@ -496,10 +504,10 @@ export function RoadmapDetailPage() {
           const orderOverride = optimisticOrder[topic.id];
           const orderedQuestions = orderOverride
             ? orderOverride
-                .map((qId) => topic.questions.find((q) => q.questionId === qId))
+                .map((mId) => topic.questions.find((q) => q.membershipId === mId))
                 .filter((q): q is (typeof topic.questions)[number] => Boolean(q))
             : topic.questions;
-          const qIds = orderedQuestions.map((q) => q.questionId);
+          const mIds = orderedQuestions.map((q) => q.membershipId);
           const isExpanded = Boolean(expandedTopics[topic.id]);
 
           const isCompleted = topicTotal > 0 && topicSolved === topicTotal;
@@ -772,7 +780,7 @@ export function RoadmapDetailPage() {
                                   }}
                                   onDrop={(e) => {
                                     e.preventDefault();
-                                    void handleDropQuestion(topic.id, qIds);
+                                    void handleDropQuestion(topic.id, mIds);
                                   }}
                                   className="relative"
                                 >
@@ -795,7 +803,7 @@ export function RoadmapDetailPage() {
                                           draggable={!mutations.reorderQuestions.isPending}
                                           onDragStart={(e) => {
                                             e.dataTransfer.effectAllowed = 'move';
-                                            e.dataTransfer.setData('text/plain', q.questionId);
+                                            e.dataTransfer.setData('text/plain', q.membershipId);
                                             setDragState({
                                               topicId: topic.id,
                                               fromIndex: qIdx,
@@ -828,26 +836,39 @@ export function RoadmapDetailPage() {
                                             to={`/app/questions/${q.questionId}`}
                                             className="truncate text-sm font-medium text-heading hover:text-primary-dark hover:underline"
                                           >
-                                            {q.externalId ? `${q.externalId}. ` : ''}
-                                            {q.title}
+                                            {topicStartNumber + qIdx}.{' '}
+                                            {stripLeadingQuestionNumber(q.title)}
                                           </Link>
                                           {q.isPrivate && (
                                             <Badge variant="warning">unverified</Badge>
                                           )}
-                                          {q.canonicalUrl && (
-                                            <a
-                                              href={q.canonicalUrl}
-                                              target="_blank"
-                                              rel="noopener noreferrer"
-                                              aria-label={`Open ${q.title} on LeetCode`}
-                                              className="text-text-secondary transition-colors hover:text-primary-dark"
-                                            >
-                                              <ExternalLink
-                                                className="h-3.5 w-3.5"
-                                                strokeWidth={1.8}
-                                              />
-                                            </a>
-                                          )}
+                                          {q.canonicalUrl &&
+                                            (() => {
+                                              const platform = detectQuestionPlatform(
+                                                q.canonicalUrl,
+                                              );
+                                              const platformName =
+                                                platform === 'geeksforgeeks'
+                                                  ? 'GeeksforGeeks'
+                                                  : 'LeetCode';
+                                              const platformShort =
+                                                platform === 'geeksforgeeks' ? 'GFG' : 'LC';
+                                              return (
+                                                <a
+                                                  href={q.canonicalUrl}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  aria-label={`Open ${stripLeadingQuestionNumber(q.title)} on ${platformName}`}
+                                                  className="inline-flex items-center gap-1 rounded border border-border bg-bg px-1.5 py-0.5 text-[11px] font-medium text-text-secondary transition-colors hover:border-primary-border hover:text-primary-dark"
+                                                >
+                                                  <span>{platformShort}</span>
+                                                  <ExternalLink
+                                                    className="h-3 w-3"
+                                                    strokeWidth={1.8}
+                                                  />
+                                                </a>
+                                              );
+                                            })()}
                                         </div>
                                         {q.tags.length > 0 && (
                                           <div className="mt-1 flex flex-wrap gap-1">
@@ -913,7 +934,7 @@ export function RoadmapDetailPage() {
                                                   qIdx === 0 || mutations.reorderQuestions.isPending
                                                 }
                                                 onSelect={() =>
-                                                  moveQuestion(topic.id, qIds, qIdx, -1)
+                                                  moveQuestion(topic.id, mIds, qIdx, -1)
                                                 }
                                                 className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
                                               >
@@ -925,7 +946,7 @@ export function RoadmapDetailPage() {
                                                   mutations.reorderQuestions.isPending
                                                 }
                                                 onSelect={() =>
-                                                  moveQuestion(topic.id, qIds, qIdx, 1)
+                                                  moveQuestion(topic.id, mIds, qIdx, 1)
                                                 }
                                                 className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none hover:bg-surface-muted disabled:opacity-40"
                                               >
@@ -972,11 +993,11 @@ export function RoadmapDetailPage() {
                                         </div>
                                         <div>
                                           <Label htmlFor={`edit-q-url-${q.membershipId}`}>
-                                            LeetCode URL (optional)
+                                            Question URL (optional)
                                           </Label>
                                           <Input
                                             id={`edit-q-url-${q.membershipId}`}
-                                            placeholder="https://leetcode.com/problems/two-sum/"
+                                            placeholder="Paste a LeetCode or GeeksforGeeks URL"
                                             className="mt-1"
                                             {...editQuestionForm.register('url')}
                                           />

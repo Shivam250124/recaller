@@ -3,6 +3,11 @@ import { z } from 'zod';
 export const LEETCODE_PROBLEM_URL_RE =
   /^https?:\/\/(?:www\.)?leetcode\.com(?:\/[a-z]{2})?\/problems\/([a-z0-9-]+)\/?/i;
 
+export const GEEKSFORGEEKS_URL_RE =
+  /^https?:\/\/(?:www\.)?geeksforgeeks\.org\/([^\s?#]+)(?:\?[^\s#]*)?(?:#[^\s]*)?$/i;
+
+export type QuestionPlatform = 'leetcode' | 'geeksforgeeks';
+
 export function normalizeLeetCodeUrl(raw: string): { slug: string; canonicalUrl: string } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -14,6 +19,46 @@ export function normalizeLeetCodeUrl(raw: string): { slug: string; canonicalUrl:
     slug,
     canonicalUrl: `https://leetcode.com/problems/${slug}/`,
   };
+}
+
+export function normalizeQuestionUrl(raw: string): {
+  platform: QuestionPlatform;
+  slug: string | null;
+  canonicalUrl: string;
+} | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return null;
+
+  const lc = normalizeLeetCodeUrl(trimmed);
+  if (lc) {
+    return { platform: 'leetcode', slug: lc.slug, canonicalUrl: lc.canonicalUrl };
+  }
+
+  const gfgMatch = trimmed.match(GEEKSFORGEEKS_URL_RE);
+  if (gfgMatch && gfgMatch[1]) {
+    const cleanPath = gfgMatch[1].replace(/^\/+/, '');
+    if (!cleanPath) return null;
+    return {
+      platform: 'geeksforgeeks',
+      slug: null,
+      canonicalUrl: `https://www.geeksforgeeks.org/${cleanPath}`,
+    };
+  }
+
+  return null;
+}
+
+export function detectQuestionPlatform(url: string | null | undefined): QuestionPlatform | null {
+  if (!url) return null;
+  if (LEETCODE_PROBLEM_URL_RE.test(url)) return 'leetcode';
+  if (GEEKSFORGEEKS_URL_RE.test(url)) return 'geeksforgeeks';
+  return null;
+}
+
+export function stripLeadingQuestionNumber(title: string): string {
+  const stripped = title.replace(/^\s*\d+\.\s+/, '').trim();
+  return stripped || title.trim();
 }
 
 export const emailSchema = z
@@ -71,6 +116,13 @@ export const leetcodeUrlSchema = z
   .trim()
   .refine((v) => v === '' || normalizeLeetCodeUrl(v) !== null, {
     message: 'Enter a valid LeetCode problem URL (https://leetcode.com/problems/...)',
+  });
+
+export const questionUrlSchema = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || normalizeQuestionUrl(v) !== null, {
+    message: 'Enter a valid LeetCode or GeeksforGeeks URL',
   });
 
 export const userSettingsSchema = z.object({

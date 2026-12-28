@@ -10,7 +10,7 @@ import {
   fetchRoadmaps,
   removeQuestionFromRoadmap,
   renameTopic,
-  reorderQuestionsRpc,
+  reorderRoadmapQuestionsRpc,
   reorderTopicsRpc,
   saveImportedRoadmapRpc,
   updateRoadmapMeta,
@@ -128,7 +128,7 @@ export function useTopicMutations(roadmapId: string) {
         url?: string;
         externalId?: string;
         insertAtIndex?: number;
-        existingQuestionIds?: string[];
+        existingMembershipIds?: string[];
       }) => addQuestionToRoadmapRpc({ roadmapId, ...params }),
       onSuccess: invalidate,
     }),
@@ -149,13 +149,13 @@ export function useTopicMutations(roadmapId: string) {
     reorderQuestions: useMutation({
       mutationFn: ({
         topicId,
-        questionIds,
+        membershipIds,
         targetTopicId,
       }: {
         topicId: string;
-        questionIds: string[];
+        membershipIds: string[];
         targetTopicId?: string;
-      }) => reorderQuestionsRpc(topicId, questionIds, targetTopicId),
+      }) => reorderRoadmapQuestionsRpc(topicId, membershipIds, targetTopicId),
       onSuccess: invalidate,
     }),
   };

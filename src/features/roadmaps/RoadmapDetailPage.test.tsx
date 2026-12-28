@@ -39,12 +39,31 @@ const sampleDetail = {
         {
           membershipId: 'm-2',
           questionId: 'q-2',
-          title: 'Balanced Strings',
-          baseTitle: 'Balanced Strings',
+          title: '62. Balanced Strings',
+          baseTitle: '62. Balanced Strings',
           externalId: '62',
           canonicalUrl: null,
           baseUrl: null,
           tags: ['Greedy'],
+          isPrivate: false,
+          progress: null,
+        },
+      ],
+    },
+    {
+      id: 'topic-2',
+      name: 'Linked List',
+      position: 1,
+      questions: [
+        {
+          membershipId: 'm-3',
+          questionId: 'q-3',
+          title: '50. Reverse Linked List',
+          baseTitle: '50. Reverse Linked List',
+          externalId: '50',
+          canonicalUrl: 'https://www.geeksforgeeks.org/problems/reverse-a-linked-list/1',
+          baseUrl: 'https://www.geeksforgeeks.org/problems/reverse-a-linked-list/1',
+          tags: [],
           isPrivate: false,
           progress: null,
         },
@@ -113,7 +132,7 @@ describe('RoadmapDetailPage', () => {
     await user.click(screen.getByRole('button', { name: /01\. Strings/i }));
 
     const insertButtons = screen.getAllByRole('button', { name: /Add question here/i });
-    expect(insertButtons).toHaveLength(3); // beginning, between q1 & q2, end
+    expect(insertButtons).toHaveLength(5); // 3 in topic-1, 2 in topic-2
 
     // Click the slot between q-1 and q-2 (index 1)
     await user.click(insertButtons[1]!);
@@ -129,7 +148,7 @@ describe('RoadmapDetailPage', () => {
         url: '',
         externalId: '',
         insertAtIndex: 1,
-        existingQuestionIds: ['q-1', 'q-2'],
+        existingMembershipIds: ['m-1', 'm-2'],
       });
     });
   });
@@ -150,7 +169,7 @@ describe('RoadmapDetailPage', () => {
     await user.click(screen.getAllByRole('button', { name: /Add question here/i })[0]!);
     await user.type(screen.getByLabelText('Title'), 'Two Sum');
     await user.type(
-      screen.getByLabelText('LeetCode URL (optional)'),
+      screen.getByLabelText('Question URL (optional)'),
       'https://leetcode.com/problems/two-sum/',
     );
     const form = screen.getByLabelText('Title').closest('form')!;
@@ -197,7 +216,7 @@ describe('RoadmapDetailPage', () => {
     const dragHandle = screen.getByRole('button', {
       name: /Drag to reorder Length of Last Word/i,
     });
-    const secondItem = screen.getByText('62. Balanced Strings').closest('li')!;
+    const secondItem = screen.getByText(/2\. Balanced Strings/i).closest('li')!;
 
     const dataTransfer = {
       effectAllowed: 'move',
@@ -223,7 +242,7 @@ describe('RoadmapDetailPage', () => {
     await waitFor(() => {
       expect(mockReorderQuestions).toHaveBeenCalledWith({
         topicId: 'topic-1',
-        questionIds: ['q-2', 'q-1'],
+        membershipIds: ['m-2', 'm-1'],
       });
     });
   });
@@ -260,7 +279,7 @@ describe('RoadmapDetailPage', () => {
     await user.click(screen.getByRole('button', { name: /More actions for Length of Last Word/i }));
     await user.click(screen.getByRole('menuitem', { name: /^Edit$/i }));
 
-    const urlInput = screen.getByLabelText('LeetCode URL (optional)');
+    const urlInput = screen.getByLabelText('Question URL (optional)');
     await user.clear(urlInput);
 
     // Remove Easy tag, add Important tag, and select existing Greedy tag
@@ -289,18 +308,22 @@ describe('RoadmapDetailPage', () => {
 
     await user.click(screen.getByRole('button', { name: /Edit mode/i }));
     await user.click(screen.getByRole('button', { name: /01\. Strings/i }));
-    await user.click(screen.getByRole('button', { name: /More actions for Balanced Strings/i }));
+    await user.click(
+      screen.getByRole('button', { name: /More actions for 62\. Balanced Strings/i }),
+    );
     await user.click(screen.getByRole('menuitem', { name: /^Edit$/i }));
 
-    const urlInput = screen.getByLabelText('LeetCode URL (optional)');
+    const urlInput = screen.getByLabelText('Question URL (optional)');
     await user.type(urlInput, 'https://leetcode.com/problems/split-a-string-in-balanced-strings/');
     const form = urlInput.closest('form')!;
     await user.click(within(form).getByRole('button', { name: /Cancel/i }));
     expect(mockUpdateQuestion).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: /More actions for Balanced Strings/i }));
+    await user.click(
+      screen.getByRole('button', { name: /More actions for 62\. Balanced Strings/i }),
+    );
     await user.click(screen.getByRole('menuitem', { name: /^Edit$/i }));
-    const urlInput2 = screen.getByLabelText('LeetCode URL (optional)');
+    const urlInput2 = screen.getByLabelText('Question URL (optional)');
     await user.type(urlInput2, 'https://leetcode.com/problems/split-a-string-in-balanced-strings/');
     await user.click(within(urlInput2.closest('form')!).getByRole('button', { name: /^Save$/i }));
 
@@ -333,5 +356,26 @@ describe('RoadmapDetailPage', () => {
         name: 'Strings & Hashing',
       });
     });
+  });
+
+  it('displays continuous sequential numbering across checkpoints without double numbers and shows GFG link', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /01\. Strings/i }));
+    await user.click(screen.getByRole('button', { name: /02\. Linked List/i }));
+
+    expect(screen.getByText('1. Length of Last Word')).toBeInTheDocument();
+    expect(screen.getByText('2. Balanced Strings')).toBeInTheDocument();
+    expect(screen.getByText('3. Reverse Linked List')).toBeInTheDocument();
+    expect(screen.queryByText(/50\. Reverse Linked List/)).not.toBeInTheDocument();
+
+    const gfgLink = screen.getByRole('link', {
+      name: /Open Reverse Linked List on GeeksforGeeks/i,
+    });
+    expect(gfgLink).toHaveAttribute(
+      'href',
+      'https://www.geeksforgeeks.org/problems/reverse-a-linked-list/1',
+    );
   });
 });

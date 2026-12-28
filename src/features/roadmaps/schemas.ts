@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import {
   externalIdSchema,
-  leetcodeUrlSchema,
   questionTitleSchema,
+  questionUrlSchema,
   roadmapDescriptionSchema,
   roadmapNameSchema,
   topicNameSchema,
@@ -19,11 +19,11 @@ export const topicFormSchema = z.object({
 
 export const addQuestionFormSchema = z.object({
   title: questionTitleSchema,
-  url: leetcodeUrlSchema.optional().default(''),
+  url: questionUrlSchema.optional().default(''),
   externalId: externalIdSchema.optional().default(''),
 });
 
 export const editQuestionFormSchema = z.object({
   title: questionTitleSchema,
-  url: leetcodeUrlSchema.optional().default(''),
+  url: questionUrlSchema.optional().default(''),
 });

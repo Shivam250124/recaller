@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { normalizeQuestionUrl } from '@/lib/validation';
 import type { Database, Json } from '@/types/database.types';
 import type { ParsedTopic } from '@/features/importer/classify';
 
@@ -257,6 +258,19 @@ export async function reorderQuestionsRpc(
   if (error) throw error;
 }
 
+export async function reorderRoadmapQuestionsRpc(
+  topicId: string,
+  membershipIds: string[],
+  targetTopicId?: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('reorder_roadmap_questions', {
+    p_topic_id: topicId,
+    p_membership_ids: membershipIds,
+    p_target_topic_id: targetTopicId ?? null,
+  });
+  if (error) throw error;
+}
+
 export async function addQuestionToRoadmapRpc(params: {
   roadmapId: string;
   topicId: string;
@@ -264,34 +278,35 @@ export async function addQuestionToRoadmapRpc(params: {
   url?: string;
   externalId?: string;
   insertAtIndex?: number;
-  existingQuestionIds?: string[];
+  existingMembershipIds?: string[];
 }): Promise<string> {
+  const parsedUrl = params.url ? normalizeQuestionUrl(params.url) : null;
   const { data, error } = await supabase.rpc('add_question_to_roadmap', {
     p_roadmap_id: params.roadmapId,
     p_topic_id: params.topicId,
     p_title: params.title,
-    p_url: params.url || null,
+    p_url: parsedUrl?.platform === 'leetcode' ? parsedUrl.canonicalUrl : null,
     p_external_id: params.externalId || null,
   });
   if (error) throw error;
 
+  if (parsedUrl?.platform === 'geeksforgeeks') {
+    const { error: urlErr } = await supabase
+      .from('roadmap_questions')
+      .update({ custom_url: parsedUrl.canonicalUrl })
+      .eq('id', data);
+    if (urlErr) throw urlErr;
+  }
+
   if (
     params.insertAtIndex !== undefined &&
-    params.existingQuestionIds &&
+    params.existingMembershipIds &&
     params.insertAtIndex >= 0 &&
-    params.insertAtIndex < params.existingQuestionIds.length
+    params.insertAtIndex < params.existingMembershipIds.length
   ) {
-    const { data: row, error: fetchError } = await supabase
-      .from('roadmap_questions')
-      .select('question_id')
-      .eq('id', data)
-      .single();
-    if (fetchError) throw fetchError;
-    if (row?.question_id) {
-      const nextOrder = [...params.existingQuestionIds];
-      nextOrder.splice(params.insertAtIndex, 0, row.question_id);
-      await reorderQuestionsRpc(params.topicId, nextOrder);
-    }
+    const nextOrder = [...params.existingMembershipIds];
+    nextOrder.splice(params.insertAtIndex, 0, data);
+    await reorderRoadmapQuestionsRpc(params.topicId, nextOrder);
   }
 
   return data;

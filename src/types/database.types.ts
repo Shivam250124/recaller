@@ -268,6 +268,14 @@ export interface Database {
         };
         Returns: undefined;
       };
+      reorder_roadmap_questions: {
+        Args: {
+          p_topic_id: string;
+          p_membership_ids: string[];
+          p_target_topic_id?: string | null;
+        };
+        Returns: undefined;
+      };
       add_question_to_roadmap: {
         Args: {
           p_roadmap_id: string;
