@@ -839,9 +839,6 @@ export function RoadmapDetailPage() {
                                             {topicStartNumber + qIdx}.{' '}
                                             {stripLeadingQuestionNumber(q.title)}
                                           </Link>
-                                          {q.isPrivate && (
-                                            <Badge variant="warning">unverified</Badge>
-                                          )}
                                           {q.canonicalUrl &&
                                             (() => {
                                               const platform = detectQuestionPlatform(
