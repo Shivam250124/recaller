@@ -34,8 +34,9 @@ import { getUserErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 import {
   detectQuestionPlatform,
+  formatNumberedQuestionTitle,
   normalizeQuestionUrl,
-  stripLeadingQuestionNumber,
+  resolveQuestionDisplayTitle,
 } from '@/lib/validation';
 import {
   RecordAttemptDialog,
@@ -836,8 +837,10 @@ export function RoadmapDetailPage() {
                                             to={`/app/questions/${q.questionId}`}
                                             className="truncate text-sm font-medium text-heading hover:text-primary-dark hover:underline"
                                           >
-                                            {topicStartNumber + qIdx}.{' '}
-                                            {stripLeadingQuestionNumber(q.title)}
+                                            {formatNumberedQuestionTitle({
+                                              title: q.title,
+                                              roadmapNumber: topicStartNumber + qIdx,
+                                            })}
                                           </Link>
                                           {q.canonicalUrl &&
                                             (() => {
@@ -855,7 +858,7 @@ export function RoadmapDetailPage() {
                                                   href={q.canonicalUrl}
                                                   target="_blank"
                                                   rel="noopener noreferrer"
-                                                  aria-label={`Open ${stripLeadingQuestionNumber(q.title)} on ${platformName}`}
+                                                  aria-label={`Open ${resolveQuestionDisplayTitle({ title: q.title })} on ${platformName}`}
                                                   className="inline-flex items-center gap-1 rounded border border-border bg-bg px-1.5 py-0.5 text-[11px] font-medium text-text-secondary transition-colors hover:border-primary-border hover:text-primary-dark"
                                                 >
                                                   <span>{platformShort}</span>

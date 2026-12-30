@@ -4,10 +4,15 @@ export type RatingInt = 1 | 2 | 3 | 4;
 export type AnalyticsPeriod = '7d' | '30d' | '90d' | 'all';
 
 export interface RoadmapChip {
+  membershipId?: string;
   roadmapId: string;
   roadmapName: string;
   topicId: string;
   topicName: string;
+  customTitle?: string | null;
+  customUrl?: string | null;
+  tags?: string[];
+  roadmapNumber?: number;
 }
 
 export interface DueQueueItem {
@@ -44,6 +49,7 @@ export interface CompletedTodayItem {
   eventType: 'initial_solve' | 'review';
   reviewedAt: string;
   dueAtAfter: string | null;
+  roadmaps?: RoadmapChip[];
 }
 
 export interface DailyQueuePayload {

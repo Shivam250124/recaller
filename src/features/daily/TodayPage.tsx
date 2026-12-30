@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Tag,
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/forms/Button';
@@ -21,6 +22,12 @@ import { PageSkeleton } from '@/components/feedback/Skeleton';
 import { useToast } from '@/components/feedback/ToastProvider';
 import { formatDueLabel, formatInUserTimezone } from '@/lib/datetime';
 import { getUserErrorMessage } from '@/lib/errors';
+import {
+  detectQuestionPlatform,
+  formatNumberedQuestionTitle,
+  resolveQuestionDisplayTitle,
+  resolveQuestionDisplayUrl,
+} from '@/lib/validation';
 import { useSession } from '@/features/auth/useSession';
 import { ratingIntToLabel } from '@/features/reviews/ratingAdapter';
 import {
@@ -288,6 +295,22 @@ export function TodayPage() {
             <div className="divide-y divide-border-light">
               {view.visibleDue.map((item) => {
                 const primaryRoadmap = item.roadmaps[0];
+                const displayTitle = resolveQuestionDisplayTitle({
+                  title: item.title,
+                  customTitle: primaryRoadmap?.customTitle,
+                });
+                const displayHeading = formatNumberedQuestionTitle({
+                  title: item.title,
+                  customTitle: primaryRoadmap?.customTitle,
+                  roadmapNumber: primaryRoadmap?.roadmapNumber ?? null,
+                });
+                const displayUrl = resolveQuestionDisplayUrl({
+                  canonicalUrl: item.canonicalUrl,
+                  customUrl: primaryRoadmap?.customUrl,
+                });
+                const platform = detectQuestionPlatform(displayUrl);
+                const tags = primaryRoadmap?.tags ?? [];
+
                 return (
                   <div
                     key={item.questionId}
@@ -299,18 +322,18 @@ export function TodayPage() {
                           to={`/app/questions/${item.questionId}`}
                           className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
                         >
-                          {item.externalId ? `${item.externalId}. ` : ''}
-                          {item.title}
+                          {displayHeading}
                         </Link>
-                        {item.canonicalUrl && (
+                        {displayUrl && (
                           <a
-                            href={item.canonicalUrl}
+                            href={displayUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label={`Open ${item.title} on LeetCode`}
-                            className="text-text-secondary transition-colors hover:text-primary-dark"
+                            aria-label={`Open ${displayTitle} on ${platform === 'geeksforgeeks' ? 'GeeksforGeeks' : 'LeetCode'}`}
+                            className="inline-flex items-center gap-1 rounded border border-border bg-bg px-1.5 py-0.5 text-[11px] font-medium text-text-secondary transition-colors hover:border-primary-border hover:text-primary-dark"
                           >
-                            <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
+                            <span>{platform === 'geeksforgeeks' ? 'GFG' : 'LC'}</span>
+                            <ExternalLink className="h-3 w-3" strokeWidth={1.8} />
                           </a>
                         )}
                         <Badge variant="primary">
@@ -324,6 +347,19 @@ export function TodayPage() {
                           {item.roadmaps.length > 1 ? ` (+${item.roadmaps.length - 1})` : ''}
                         </p>
                       )}
+                      {tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="inline-flex items-center gap-1 rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+                            >
+                              <Tag className="h-2.5 w-2.5" />
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <Button
@@ -332,8 +368,8 @@ export function TodayPage() {
                         setAttemptTarget({
                           questionId: item.questionId,
                           progressId: item.progressId,
-                          title: item.title,
-                          canonicalUrl: item.canonicalUrl,
+                          title: displayTitle,
+                          canonicalUrl: displayUrl,
                           eventType: 'review',
                           stateVersion: item.stateVersion,
                         })
@@ -365,6 +401,22 @@ export function TodayPage() {
             <div className="divide-y divide-border-light">
               {view.visibleNew.map((item) => {
                 const primaryRoadmap = item.roadmaps[0];
+                const displayTitle = resolveQuestionDisplayTitle({
+                  title: item.title,
+                  customTitle: primaryRoadmap?.customTitle,
+                });
+                const displayHeading = formatNumberedQuestionTitle({
+                  title: item.title,
+                  customTitle: primaryRoadmap?.customTitle,
+                  roadmapNumber: primaryRoadmap?.roadmapNumber ?? null,
+                });
+                const displayUrl = resolveQuestionDisplayUrl({
+                  canonicalUrl: item.canonicalUrl,
+                  customUrl: primaryRoadmap?.customUrl,
+                });
+                const platform = detectQuestionPlatform(displayUrl);
+                const tags = primaryRoadmap?.tags ?? [];
+
                 return (
                   <div
                     key={item.questionId}
@@ -376,18 +428,18 @@ export function TodayPage() {
                           to={`/app/questions/${item.questionId}`}
                           className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
                         >
-                          {item.externalId ? `${item.externalId}. ` : ''}
-                          {item.title}
+                          {displayHeading}
                         </Link>
-                        {item.canonicalUrl && (
+                        {displayUrl && (
                           <a
-                            href={item.canonicalUrl}
+                            href={displayUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label={`Open ${item.title} on LeetCode`}
-                            className="text-text-secondary transition-colors hover:text-primary-dark"
+                            aria-label={`Open ${displayTitle} on ${platform === 'geeksforgeeks' ? 'GeeksforGeeks' : 'LeetCode'}`}
+                            className="inline-flex items-center gap-1 rounded border border-border bg-bg px-1.5 py-0.5 text-[11px] font-medium text-text-secondary transition-colors hover:border-primary-border hover:text-primary-dark"
                           >
-                            <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
+                            <span>{platform === 'geeksforgeeks' ? 'GFG' : 'LC'}</span>
+                            <ExternalLink className="h-3 w-3" strokeWidth={1.8} />
                           </a>
                         )}
                         <Badge variant="neutral">New</Badge>
@@ -395,7 +447,21 @@ export function TodayPage() {
                       {primaryRoadmap && (
                         <p className="text-xs text-text-secondary">
                           {primaryRoadmap.topicName} · {primaryRoadmap.roadmapName}
+                          {item.roadmaps.length > 1 ? ` (+${item.roadmaps.length - 1})` : ''}
                         </p>
+                      )}
+                      {tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="inline-flex items-center gap-1 rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+                            >
+                              <Tag className="h-2.5 w-2.5" />
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
                       )}
                     </div>
 
@@ -405,8 +471,8 @@ export function TodayPage() {
                         setAttemptTarget({
                           questionId: item.questionId,
                           progressId: null,
-                          title: item.title,
-                          canonicalUrl: item.canonicalUrl,
+                          title: displayTitle,
+                          canonicalUrl: displayUrl,
                           eventType: 'initial_solve',
                           stateVersion: null,
                         })
@@ -471,96 +537,132 @@ export function TodayPage() {
             />
           ) : (
             <div className="divide-y divide-border-light">
-              {view.bareMinimumDue.map((item) => (
-                <div
-                  key={item.questionId}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="primary">Revision</Badge>
-                    <Link
-                      to={`/app/questions/${item.questionId}`}
-                      className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
-                    >
-                      {item.externalId ? `${item.externalId}. ` : ''}
-                      {item.title}
-                    </Link>
-                    {item.canonicalUrl && (
-                      <a
-                        href={item.canonicalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${item.title} on LeetCode`}
-                        className="text-text-secondary hover:text-primary-dark"
-                      >
-                        <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
-                      </a>
-                    )}
-                    <span className="text-xs text-text-secondary">
-                      {formatDueLabel(item.dueAt, queue.timezone)}
-                    </span>
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      setAttemptTarget({
-                        questionId: item.questionId,
-                        progressId: item.progressId,
-                        title: item.title,
-                        canonicalUrl: item.canonicalUrl,
-                        eventType: 'review',
-                        stateVersion: item.stateVersion,
-                      })
-                    }
-                  >
-                    Record attempt
-                  </Button>
-                </div>
-              ))}
+              {view.bareMinimumDue.map((item) => {
+                const primaryRoadmap = item.roadmaps[0];
+                const displayTitle = resolveQuestionDisplayTitle({
+                  title: item.title,
+                  customTitle: primaryRoadmap?.customTitle,
+                });
+                const displayHeading = formatNumberedQuestionTitle({
+                  title: item.title,
+                  customTitle: primaryRoadmap?.customTitle,
+                  roadmapNumber: primaryRoadmap?.roadmapNumber ?? null,
+                });
+                const displayUrl = resolveQuestionDisplayUrl({
+                  canonicalUrl: item.canonicalUrl,
+                  customUrl: primaryRoadmap?.customUrl,
+                });
+                const platform = detectQuestionPlatform(displayUrl);
 
-              {view.bareMinimumNewItems.map((item) => (
-                <div
-                  key={item.questionId}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="neutral">New</Badge>
-                    <Link
-                      to={`/app/questions/${item.questionId}`}
-                      className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
-                    >
-                      {item.externalId ? `${item.externalId}. ` : ''}
-                      {item.title}
-                    </Link>
-                    {item.canonicalUrl && (
-                      <a
-                        href={item.canonicalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${item.title} on LeetCode`}
-                        className="text-text-secondary hover:text-primary-dark"
-                      >
-                        <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
-                      </a>
-                    )}
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      setAttemptTarget({
-                        questionId: item.questionId,
-                        progressId: null,
-                        title: item.title,
-                        canonicalUrl: item.canonicalUrl,
-                        eventType: 'initial_solve',
-                        stateVersion: null,
-                      })
-                    }
+                return (
+                  <div
+                    key={item.questionId}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                   >
-                    Record attempt
-                  </Button>
-                </div>
-              ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="primary">Revision</Badge>
+                      <Link
+                        to={`/app/questions/${item.questionId}`}
+                        className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
+                      >
+                        {displayHeading}
+                      </Link>
+                      {displayUrl && (
+                        <a
+                          href={displayUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${displayTitle} on ${platform === 'geeksforgeeks' ? 'GeeksforGeeks' : 'LeetCode'}`}
+                          className="inline-flex items-center gap-1 rounded border border-border bg-bg px-1.5 py-0.5 text-[11px] font-medium text-text-secondary hover:border-primary-border hover:text-primary-dark"
+                        >
+                          <span>{platform === 'geeksforgeeks' ? 'GFG' : 'LC'}</span>
+                          <ExternalLink className="h-3 w-3" strokeWidth={1.8} />
+                        </a>
+                      )}
+                      <span className="text-xs text-text-secondary">
+                        {formatDueLabel(item.dueAt, queue.timezone)}
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        setAttemptTarget({
+                          questionId: item.questionId,
+                          progressId: item.progressId,
+                          title: displayTitle,
+                          canonicalUrl: displayUrl,
+                          eventType: 'review',
+                          stateVersion: item.stateVersion,
+                        })
+                      }
+                    >
+                      Record attempt
+                    </Button>
+                  </div>
+                );
+              })}
+
+              {view.bareMinimumNewItems.map((item) => {
+                const primaryRoadmap = item.roadmaps[0];
+                const displayTitle = resolveQuestionDisplayTitle({
+                  title: item.title,
+                  customTitle: primaryRoadmap?.customTitle,
+                });
+                const displayHeading = formatNumberedQuestionTitle({
+                  title: item.title,
+                  customTitle: primaryRoadmap?.customTitle,
+                  roadmapNumber: primaryRoadmap?.roadmapNumber ?? null,
+                });
+                const displayUrl = resolveQuestionDisplayUrl({
+                  canonicalUrl: item.canonicalUrl,
+                  customUrl: primaryRoadmap?.customUrl,
+                });
+                const platform = detectQuestionPlatform(displayUrl);
+
+                return (
+                  <div
+                    key={item.questionId}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="neutral">New</Badge>
+                      <Link
+                        to={`/app/questions/${item.questionId}`}
+                        className="text-sm font-semibold text-heading hover:text-primary-dark hover:underline"
+                      >
+                        {displayHeading}
+                      </Link>
+                      {displayUrl && (
+                        <a
+                          href={displayUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${displayTitle} on ${platform === 'geeksforgeeks' ? 'GeeksforGeeks' : 'LeetCode'}`}
+                          className="inline-flex items-center gap-1 rounded border border-border bg-bg px-1.5 py-0.5 text-[11px] font-medium text-text-secondary hover:border-primary-border hover:text-primary-dark"
+                        >
+                          <span>{platform === 'geeksforgeeks' ? 'GFG' : 'LC'}</span>
+                          <ExternalLink className="h-3 w-3" strokeWidth={1.8} />
+                        </a>
+                      )}
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        setAttemptTarget({
+                          questionId: item.questionId,
+                          progressId: null,
+                          title: displayTitle,
+                          canonicalUrl: displayUrl,
+                          eventType: 'initial_solve',
+                          stateVersion: null,
+                        })
+                      }
+                    >
+                      Record attempt
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </SectionCard>
@@ -570,28 +672,36 @@ export function TodayPage() {
       {queue.completedToday.length > 0 && (
         <SectionCard title={`Completed Today (${queue.completedToday.length})`}>
           <ul className="space-y-2">
-            {queue.completedToday.map((c) => (
-              <li
-                key={c.reviewId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-success-border bg-success-subtle px-3.5 py-2.5"
-              >
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-success" strokeWidth={2} />
-                  <Link
-                    to={`/app/questions/${c.questionId}`}
-                    className="text-sm font-medium text-heading hover:text-success-dark hover:underline"
-                  >
-                    {c.title}
-                  </Link>
-                  <Badge variant={c.rating >= 3 ? 'success' : 'warning'}>
-                    {ratingIntToLabel(c.rating)}
-                  </Badge>
-                </div>
-                <span className="text-xs text-text-secondary">
-                  {formatInUserTimezone(c.reviewedAt, queue.timezone, 'HH:mm')}
-                </span>
-              </li>
-            ))}
+            {queue.completedToday.map((c) => {
+              const primaryRoadmap = c.roadmaps?.[0];
+              const displayHeading = formatNumberedQuestionTitle({
+                title: c.title,
+                customTitle: primaryRoadmap?.customTitle,
+                roadmapNumber: primaryRoadmap?.roadmapNumber ?? null,
+              });
+              return (
+                <li
+                  key={c.reviewId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-success-border bg-success-subtle px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-success" strokeWidth={2} />
+                    <Link
+                      to={`/app/questions/${c.questionId}`}
+                      className="text-sm font-medium text-heading hover:text-success-dark hover:underline"
+                    >
+                      {displayHeading}
+                    </Link>
+                    <Badge variant={c.rating >= 3 ? 'success' : 'warning'}>
+                      {ratingIntToLabel(c.rating)}
+                    </Badge>
+                  </div>
+                  <span className="text-xs text-text-secondary">
+                    {formatInUserTimezone(c.reviewedAt, queue.timezone, 'HH:mm')}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </SectionCard>
       )}

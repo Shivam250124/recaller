@@ -61,6 +61,35 @@ export function stripLeadingQuestionNumber(title: string): string {
   return stripped || title.trim();
 }
 
+export function resolveQuestionDisplayTitle(params: {
+  title: string;
+  customTitle?: string | null;
+}): string {
+  const raw = params.customTitle?.trim() ? params.customTitle : params.title;
+  return stripLeadingQuestionNumber(raw);
+}
+
+export function resolveQuestionDisplayUrl(params: {
+  canonicalUrl?: string | null;
+  customUrl?: string | null;
+}): string | null {
+  if (params.customUrl !== undefined && params.customUrl !== null) {
+    return params.customUrl === '' ? null : params.customUrl;
+  }
+  return params.canonicalUrl ?? null;
+}
+
+export function formatNumberedQuestionTitle(params: {
+  title: string;
+  customTitle?: string | null;
+  roadmapNumber?: number | null;
+}): string {
+  const cleanTitle = resolveQuestionDisplayTitle(params);
+  return params.roadmapNumber != null && params.roadmapNumber > 0
+    ? `${params.roadmapNumber}. ${cleanTitle}`
+    : cleanTitle;
+}
+
 export const emailSchema = z
   .string()
   .trim()
